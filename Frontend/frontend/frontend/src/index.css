@@ -1,0 +1,376 @@
+@import "tailwindcss";
+
+/* Dark mode is class-based so the toggle (and the pre-paint script) control it. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* Components use semantic names (bg-surface, text-ink-2, border-line) */
+/* so light/dark is handled here once, not with dark: on every element. */
+/* ------------------------------------------------------------------ */
+:root {
+  --bg: #f2f5f7; /* fog */
+  --surface: #ffffff;
+  --surface-2: #e8eef2;
+  --line: #d3dce4;
+
+  --ink: #0e1b2c; /* night ink */
+  --ink-2: #394a5f;
+  --ink-3: #566679;
+
+  --brand: #0b6e79; /* lagoon */
+  --brand-strong: #07525b;
+  --brand-soft: #d9eff1;
+  --on-brand: #ffffff;
+
+  --sun: #f0a92b; /* marigold: "you are here" */
+  --sun-soft: #fff0cf;
+  --on-sun: #0e1b2c;
+
+  --ok: #1b6f46;
+  --ok-soft: #dcf2e5;
+  --warn: #8f5206;
+  --warn-soft: #fdecc8;
+  --bad: #b3261e;
+  --bad-soft: #fbe3e0;
+
+  --shadow-float: 0 18px 40px -22px rgb(14 27 44 / 0.35),
+    0 2px 6px -2px rgb(14 27 44 / 0.12);
+}
+
+.dark {
+  --bg: #08121d;
+  --surface: #0f1d2d;
+  --surface-2: #16293d;
+  --line: #223a54;
+
+  --ink: #e8eff6;
+  --ink-2: #b6c4d4;
+  --ink-3: #8a9db1;
+
+  --brand: #4cc0cb;
+  --brand-strong: #7bd4dc;
+  --brand-soft: #11393f;
+  --on-brand: #04262b;
+
+  --sun: #f5b84a;
+  --sun-soft: #3a2d12;
+  --on-sun: #0e1b2c;
+
+  --ok: #62d394;
+  --ok-soft: #123524;
+  --warn: #f2bf62;
+  --warn-soft: #3a2b0c;
+  --bad: #ff8e85;
+  --bad-soft: #43191a;
+
+  --shadow-float: 0 18px 40px -22px rgb(0 0 0 / 0.7),
+    0 2px 6px -2px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-on-sun: var(--on-sun);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+
+  --shadow-float: var(--shadow-float);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    background: var(--bg);
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Route line: the one signature element                               */
+/* ------------------------------------------------------------------ */
+@keyframes stop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sun) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--sun) 0%, transparent);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.route-stop-enter {
+  animation: stop-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.route-pulse {
+  animation: pulse-ring 1.6s ease-out infinite;
+}
+.sweep-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--brand) 70%, transparent),
+    transparent
+  );
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-stop-enter,
+  .route-pulse,
+  .sweep-bar::after {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Boarding-pass notches (flight tickets)                              */
+/* ------------------------------------------------------------------ */
+.notch {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.notch-top {
+  clip-path: inset(50% 0 0 0);
+}
+.notch-bottom {
+  clip-path: inset(0 0 50% 0);
+}
+.notch-left {
+  clip-path: inset(0 0 0 50%);
+}
+.notch-right {
+  clip-path: inset(0 50% 0 0);
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown prose (final plan + itinerary)                             */
+/* ------------------------------------------------------------------ */
+.prose-plan {
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+.prose-plan > * + * {
+  margin-top: 1rem;
+}
+.prose-plan :is(h3, h4, h5, h6) {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 2rem;
+}
+.prose-plan .md-h1 {
+  font-size: 1.75rem;
+}
+.prose-plan .md-h2 {
+  font-size: 1.4rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.prose-plan .md-h3 {
+  font-size: 1.15rem;
+}
+.prose-plan .md-h4,
+.prose-plan .md-h5,
+.prose-plan .md-h6 {
+  font-size: 1rem;
+}
+.prose-plan > :first-child {
+  margin-top: 0;
+}
+.prose-plan p,
+.prose-plan ul,
+.prose-plan ol,
+.prose-plan blockquote {
+  max-width: 72ch;
+}
+.prose-plan strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.prose-plan a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.prose-plan a:hover {
+  color: var(--brand-strong);
+}
+.prose-plan ul,
+.prose-plan ol {
+  padding-left: 1.4rem;
+}
+.prose-plan ul {
+  list-style: disc;
+}
+.prose-plan ol {
+  list-style: decimal;
+}
+.prose-plan li + li {
+  margin-top: 0.35rem;
+}
+.prose-plan li::marker {
+  color: var(--brand);
+}
+.prose-plan blockquote {
+  border-left: 3px solid var(--sun);
+  background: var(--sun-soft);
+  color: var(--ink);
+  padding: 0.6rem 1rem;
+  border-radius: 0 10px 10px 0;
+}
+.prose-plan hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2rem 0;
+}
+.prose-plan code {
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+  font-size: 0.9em;
+}
+.prose-plan .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.prose-plan table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.925rem;
+  line-height: 1.5;
+}
+.prose-plan th {
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface-2);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.prose-plan th,
+.prose-plan td {
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.prose-plan tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Print: a clean, shareable plan                                      */
+/* ------------------------------------------------------------------ */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-full {
+    grid-template-columns: 1fr !important;
+  }
+  .prose-plan,
+  .prose-plan :is(h3, h4, h5, h6),
+  .prose-plan strong {
+    color: #000 !important;
+  }
+  section {
+    break-inside: avoid-page;
+  }
+}

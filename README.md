@@ -2,6 +2,7 @@
 ## AI Travel Planning System using LangGraph
 
 This project is a Real-world Multi Agent ai system build using Langggraph.
+uvicorn api:app --reload --port 8000  
 
 # Features:- 
 1:-Flight Search Agent
