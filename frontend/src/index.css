@@ -1,3 +1,4 @@
+
 @import "tailwindcss";
 
 * {
@@ -13,4 +14,22 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background-color: #f8fafc;
+  color: #1e293b;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background-color: #bbf7d0;
+  color: #14532d;
 }

@@ -68,7 +68,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-slate-50 text-slate-800">
 
       <div className="flex min-h-screen">
 
@@ -76,7 +76,7 @@ function App() {
         {mobileMenuOpen && (
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 z-40 bg-black/60 md:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-sm md:hidden"
           />
         )}
 
@@ -84,8 +84,8 @@ function App() {
         <aside
           className={`
             fixed inset-y-0 left-0 z-50
-            flex flex-col border-r border-white/10 bg-slate-900
-            transition-all duration-300
+            flex flex-col border-r border-slate-200 bg-white
+            shadow-sm transition-all duration-300
             md:sticky md:top-0 md:h-screen md:translate-x-0
             ${
               mobileMenuOpen
@@ -99,17 +99,17 @@ function App() {
         >
 
           {/* Logo */}
-          <div className="flex h-20 items-center justify-between border-b border-white/10 p-5">
+          <div className="flex h-20 items-center justify-between border-b border-slate-100 p-5">
 
             <div className="flex items-center gap-3">
 
-              <div className="rounded-xl bg-blue-500 p-2">
+              <div className="rounded-xl bg-green-600 p-2 text-white shadow-sm">
                 <Plane size={22} />
               </div>
 
               {(sidebarOpen || mobileMenuOpen) && (
-                <span className="text-lg font-bold">
-                  TravelAI
+                <span className="text-lg font-bold tracking-tight text-slate-800">
+                  Travel<span className="text-green-600">AI</span>
                 </span>
               )}
 
@@ -117,7 +117,7 @@ function App() {
 
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg p-2 text-slate-400 hover:bg-white/10 md:hidden"
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-green-50 hover:text-green-700 md:hidden"
             >
               <X size={20} />
             </button>
@@ -129,7 +129,7 @@ function App() {
 
             <button
               onClick={handleNewTrip}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-medium transition hover:bg-blue-500"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 font-medium text-white shadow-sm transition hover:bg-green-700"
             >
               <Plus size={18} />
 
@@ -143,10 +143,10 @@ function App() {
 
             <button
               onClick={() => handleNavigation("plan")}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${
                 activePage === "plan"
-                  ? "bg-white/10 text-white"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
+                  ? "bg-green-50 text-green-700"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
               }`}
             >
               <MapPin size={19} />
@@ -156,10 +156,10 @@ function App() {
 
             <button
               onClick={() => handleNavigation("history")}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${
                 activePage === "history"
-                  ? "bg-white/10 text-white"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
+                  ? "bg-green-50 text-green-700"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
               }`}
             >
               <Clock size={19} />
@@ -170,7 +170,7 @@ function App() {
           </nav>
 
           {/* Footer */}
-          <div className="border-t border-white/10 p-4 text-xs text-slate-500">
+          <div className="border-t border-slate-100 p-4 text-xs text-slate-400">
             {(sidebarOpen || mobileMenuOpen) && "AI Travel Planner"}
           </div>
 
@@ -180,14 +180,14 @@ function App() {
         <main className="min-w-0 flex-1">
 
           {/* Header */}
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/10 bg-slate-950/95 px-4 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/95 px-4 shadow-sm backdrop-blur md:px-8">
 
             <div className="flex min-w-0 items-center gap-3 md:gap-4">
 
               {/* Mobile Menu */}
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="rounded-lg p-2 text-slate-300 hover:bg-white/10 md:hidden"
+                className="rounded-lg p-2 text-slate-600 transition hover:bg-green-50 hover:text-green-700 md:hidden"
               >
                 <Menu size={22} />
               </button>
@@ -195,18 +195,18 @@ function App() {
               {/* Desktop Sidebar Toggle */}
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="hidden rounded-lg p-2 text-slate-300 hover:bg-white/10 md:block"
+                className="hidden rounded-lg p-2 text-slate-600 transition hover:bg-green-50 hover:text-green-700 md:block"
               >
                 <Menu size={21} />
               </button>
 
               <div className="min-w-0">
 
-                <h1 className="truncate text-base font-semibold md:text-lg">
+                <h1 className="truncate text-base font-semibold text-slate-800 md:text-lg">
                   AI Travel Planner
                 </h1>
 
-                <p className="hidden text-xs text-slate-400 sm:block">
+                <p className="hidden text-xs text-slate-500 sm:block">
                   Your next journey starts here
                 </p>
 
@@ -214,9 +214,9 @@ function App() {
 
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-2 text-xs text-slate-300 sm:px-3 sm:text-sm">
+            <div className="flex shrink-0 items-center gap-2 rounded-full border border-green-100 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 sm:px-3 sm:text-sm">
 
-              <Sparkles size={16} className="text-blue-400" />
+              <Sparkles size={16} className="text-green-600" />
 
               <span>AI Powered</span>
 
@@ -232,23 +232,23 @@ function App() {
               {/* Hero */}
               <div className="mb-8 text-center md:mb-10">
 
-                <div className="mb-5 inline-flex rounded-2xl bg-blue-500/10 p-4 text-blue-400">
+                <div className="mb-5 inline-flex rounded-2xl bg-green-100 p-4 text-green-700">
 
                   <Plane size={32} />
 
                 </div>
 
-                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+                <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
 
                   Explore the world with{" "}
 
-                  <span className="text-blue-400">
+                  <span className="text-green-600">
                     AI
                   </span>
 
                 </h2>
 
-                <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-400 sm:text-base">
+                <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
 
                   Tell us where you want to go. Your AI travel assistant
                   will help you discover flights, hotels, and personalized
@@ -270,7 +270,7 @@ function App() {
               {/* Error */}
               {error && (
 
-                <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
+                <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
 
                   {error}
 
