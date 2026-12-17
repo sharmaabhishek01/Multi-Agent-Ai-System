@@ -1,85 +1,92 @@
 
-import { Hotel, ExternalLink, Info } from "lucide-react";
+import { useMemo } from "react";
+import { Hotel, ExternalLink, Info, Search } from "lucide-react";
 
 function HotelResults({ hotelResult }) {
-  if (!hotelResult) return null;
+  const links = useMemo(() => {
+    if (!hotelResult || typeof hotelResult !== "string") return [];
 
-  // Extract URLs from the hotel search response.
-  const urls = hotelResult.match(/https?:\/\/[^\s)]+/g) || [];
+    const urls = hotelResult.match(/https?:\/\/[^\s)\]}>"']+/g) || [];
 
-  // Extract article titles and descriptions.
-  const sections = hotelResult
-    .split(/\n\s*\n/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+    return [...new Set(urls)].map((url) => {
+      const cleanUrl = url.replace(/[.,;]+$/, "");
 
-  const hotels = urls.map((url, index) => {
-    const section = sections.find((item) => item.includes(url)) || "";
+      let hostname = cleanUrl;
+      try {
+        hostname = new URL(cleanUrl).hostname.replace(/^www\./, "");
+      } catch {
+        // Keep the original URL if parsing fails.
+      }
 
-    const title = section
-      .replace(url, "")
-      .replace(/^[\s#>*-]+/, "")
-      .trim();
+      return {
+        url: cleanUrl,
+        hostname,
+      };
+    });
+  }, [hotelResult]);
 
-    return {
-      id: index,
-      title: title || `Hotel Search Result ${index + 1}`,
-      url,
-    };
-  });
+  if (!hotelResult || !hotelResult.trim()) return null;
 
   return (
     <section className="mt-8">
       <div className="mb-5 flex items-center gap-3">
-        <div className="rounded-xl bg-purple-500/10 p-3 text-purple-400">
-          <Hotel size={22} />
+        <div className="rounded-xl bg-emerald-500/10 p-3">
+          <Hotel className="h-6 w-6 text-emerald-400" />
         </div>
 
         <div>
-          <h2 className="text-xl font-bold text-white">
-            Hotel Search Results
+          <h2 className="text-xl font-semibold text-white">
+            Hotel Research
           </h2>
           <p className="text-sm text-slate-400">
-            {hotels.length} hotel-related links returned
+            Useful hotel-related search resources
           </p>
         </div>
       </div>
 
-      {hotels.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {hotels.map((hotel) => (
-            <div
-              key={hotel.id}
-              className="rounded-2xl border border-white/10 bg-slate-900 p-5 transition hover:border-purple-500/40"
-            >
-              <h3 className="mb-4 font-semibold text-white">
-                {hotel.title}
-              </h3>
+      <div className="mb-5 flex gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+        <p className="text-sm leading-6 text-slate-300">
+          These are informational search links, not confirmed hotel
+          reservations. Check the provider's website for current prices,
+          availability, and booking conditions.
+        </p>
+      </div>
 
-              <a
-                href={hotel.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300"
-              >
-                Visit Website
-                <ExternalLink size={15} />
-              </a>
-            </div>
+      {links.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {links.map((item, index) => (
+            <a
+              key={item.url}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-5 transition hover:border-emerald-500/40 hover:bg-slate-900"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-lg bg-slate-800 p-3">
+                  <Search className="h-5 w-5 text-emerald-400" />
+                </div>
+
+                <div className="min-w-0">
+                  <h3 className="font-medium text-white">
+                    Hotel Resource {index + 1}
+                  </h3>
+                  <p className="truncate text-sm text-slate-400">
+                    {item.hostname}
+                  </p>
+                </div>
+              </div>
+
+              <ExternalLink className="ml-3 h-5 w-5 shrink-0 text-slate-500 transition group-hover:text-emerald-400" />
+            </a>
           ))}
         </div>
       ) : (
-        <div className="rounded-xl border border-white/10 bg-slate-900 p-5 text-slate-400">
-          No hotel links were returned.
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">
+          No clickable hotel links were found in the search results.
         </div>
       )}
-
-      <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">
-        <Info size={18} className="mt-0.5 shrink-0" />
-        These are hotel-related web links, not confirmed hotel
-        reservations or live availability. Verify prices and dates
-        directly with the provider.
-      </div>
     </section>
   );
 }

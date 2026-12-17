@@ -1,8 +1,14 @@
 
-import { Plane, MapPin, ArrowRight, Info } from "lucide-react";
+import {
+  Plane,
+  MapPin,
+  ArrowRight,
+  Info,
+  AlertTriangle,
+} from "lucide-react";
 
 function FlightResults({ flightResult }) {
-  if (!flightResult) return null;
+  if (!flightResult || !flightResult.trim()) return null;
 
   const flights = flightResult
     .split(/\n\s*\n/)
@@ -13,6 +19,7 @@ function FlightResults({ flightResult }) {
         const match = item.match(
           new RegExp(`^${label}:\\s*(.+)$`, "mi")
         );
+
         return match ? match[1].trim() : "Not available";
       };
 
@@ -25,74 +32,109 @@ function FlightResults({ flightResult }) {
     });
 
   return (
-    <section className="mt-8">
-      <div className="mb-5 flex items-center gap-3">
+    <section className="mt-10">
+      <div className="mb-6 flex items-center gap-3">
         <div className="rounded-xl bg-blue-500/10 p-3 text-blue-400">
-          <Plane size={22} />
+          <Plane size={23} />
         </div>
 
         <div>
-          <h2 className="text-xl font-bold text-white">
+          <h2 className="text-2xl font-bold text-white">
             Flight Search Results
           </h2>
+
           <p className="text-sm text-slate-400">
-            {flights.length} flight records returned by AI
+            {flights.length} flight records returned
           </p>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {flights.map((flight, index) => (
-          <div
-            key={index}
-            className="rounded-2xl border border-white/10 bg-slate-900 p-5 transition hover:border-blue-500/40"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="font-semibold text-white">
-                {flight.airline}
-              </h3>
+      {flights.length > 0 ? (
+        <div className="space-y-4">
+          {flights.map((flight, index) => (
+            <div
+              key={index}
+              className="rounded-2xl border border-white/10 bg-slate-900 p-5 transition hover:border-blue-500/40"
+            >
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl bg-blue-500/10 p-3 text-blue-400">
+                    <Plane size={21} />
+                  </div>
 
-              <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-400">
-                {flight.status}
-              </span>
-            </div>
+                  <div>
+                    <h3 className="font-semibold text-white">
+                      {flight.airline}
+                    </h3>
 
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="mb-2 text-xs text-slate-500">
-                  Departure
-                </p>
-
-                <div className="flex items-center gap-2 text-slate-300">
-                  <MapPin size={16} className="text-blue-400" />
-                  {flight.departure}
+                    <p className="text-xs text-slate-500">
+                      Flight record #{index + 1}
+                    </p>
+                  </div>
                 </div>
+
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
+                  {flight.status}
+                </span>
               </div>
 
-              <ArrowRight
-                size={22}
-                className="hidden text-slate-500 sm:block"
-              />
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <div>
+                  <p className="mb-2 text-xs text-slate-500">
+                    Departure
+                  </p>
 
-              <div>
-                <p className="mb-2 text-xs text-slate-500">
-                  Arrival
-                </p>
+                  <div className="flex items-start gap-2">
+                    <MapPin
+                      size={17}
+                      className="mt-1 shrink-0 text-blue-400"
+                    />
 
-                <div className="flex items-center gap-2 text-slate-300">
-                  <MapPin size={16} className="text-blue-400" />
-                  {flight.arrival}
+                    <p className="text-sm font-medium text-slate-200">
+                      {flight.departure}
+                    </p>
+                  </div>
+                </div>
+
+                <ArrowRight
+                  size={22}
+                  className="text-slate-500"
+                />
+
+                <div>
+                  <p className="mb-2 text-xs text-slate-500">
+                    Arrival
+                  </p>
+
+                  <div className="flex items-start gap-2">
+                    <MapPin
+                      size={17}
+                      className="mt-1 shrink-0 text-emerald-400"
+                    />
+
+                    <p className="text-sm font-medium text-slate-200">
+                      {flight.arrival}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-white/10 bg-slate-900 p-5 text-slate-400">
+          No flight records found.
+        </div>
+      )}
 
-      <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">
-        <Info size={18} className="mt-0.5 shrink-0" />
-        These are search records, not confirmed bookable flights.
-        Verify route, dates, prices, and availability before booking.
+      <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">
+        <AlertTriangle size={19} className="mt-0.5 shrink-0" />
+
+        <p>
+          These are search records, not confirmed bookable flights.
+          Verify the requested route, travel dates, fares and
+          availability before booking.
+        </p>
       </div>
     </section>
   );

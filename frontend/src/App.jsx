@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+
 import {
   Plane,
   MapPin,
@@ -7,6 +8,7 @@ import {
   Plus,
   Menu,
   Sparkles,
+  X,
 } from "lucide-react";
 
 import TravelForm from "./components/TravelForm";
@@ -14,11 +16,14 @@ import FlightResults from "./components/FlightResults";
 import HotelResults from "./components/HotelResults";
 import Itinerary from "./components/Itinerary";
 import TripHistory from "./components/TripHistory";
+import AIResponse from "./components/AIResponse";
+import Loading from "./components/Loading";
 
 import { planTravel } from "./services/api";
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activePage, setActivePage] = useState("plan");
 
   const [loading, setLoading] = useState(false);
@@ -32,12 +37,12 @@ function App() {
       setLoading(true);
       setError("");
       setTravelResult(null);
+      setActivePage("plan");
+      setMobileMenuOpen(false);
 
       const result = await planTravel(query, threadId);
 
       setTravelResult(result.data);
-      setActivePage("plan");
-
     } catch (err) {
       console.error("Travel planning error:", err);
 
@@ -54,43 +59,90 @@ function App() {
     setTravelResult(null);
     setError("");
     setActivePage("plan");
+    setMobileMenuOpen(false);
+  };
+
+  const handleNavigation = (page) => {
+    setActivePage(page);
+    setMobileMenuOpen(false);
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
+
       <div className="flex min-h-screen">
+
+        {/* Mobile Overlay */}
+        {mobileMenuOpen && (
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 md:hidden"
+          />
+        )}
 
         {/* Sidebar */}
         <aside
-          className={`${
-            sidebarOpen ? "w-64" : "w-20"
-          } hidden md:flex flex-col border-r border-white/10 bg-slate-900 transition-all duration-300`}
+          className={`
+            fixed inset-y-0 left-0 z-50
+            flex flex-col border-r border-white/10 bg-slate-900
+            transition-all duration-300
+            md:sticky md:top-0 md:h-screen md:translate-x-0
+            ${
+              mobileMenuOpen
+                ? "translate-x-0 w-64"
+                : "-translate-x-full w-64"
+            }
+            ${
+              sidebarOpen ? "md:w-64" : "md:w-20"
+            }
+          `}
         >
-          <div className="flex items-center gap-3 border-b border-white/10 p-5">
-            <div className="rounded-xl bg-blue-500 p-2">
-              <Plane size={22} />
+
+          {/* Logo */}
+          <div className="flex h-20 items-center justify-between border-b border-white/10 p-5">
+
+            <div className="flex items-center gap-3">
+
+              <div className="rounded-xl bg-blue-500 p-2">
+                <Plane size={22} />
+              </div>
+
+              {(sidebarOpen || mobileMenuOpen) && (
+                <span className="text-lg font-bold">
+                  TravelAI
+                </span>
+              )}
+
             </div>
 
-            {sidebarOpen && (
-              <span className="text-lg font-bold">TravelAI</span>
-            )}
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg p-2 text-slate-400 hover:bg-white/10 md:hidden"
+            >
+              <X size={20} />
+            </button>
+
           </div>
 
+          {/* New Trip */}
           <div className="p-4">
+
             <button
               onClick={handleNewTrip}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-medium transition hover:bg-blue-500"
             >
               <Plus size={18} />
-              {sidebarOpen && "New Trip"}
+
+              {(sidebarOpen || mobileMenuOpen) && "New Trip"}
             </button>
+
           </div>
 
+          {/* Navigation */}
           <nav className="flex-1 space-y-2 px-4">
 
-            {/* Plan a Trip */}
             <button
-              onClick={() => setActivePage("plan")}
+              onClick={() => handleNavigation("plan")}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
                 activePage === "plan"
                   ? "bg-white/10 text-white"
@@ -98,12 +150,12 @@ function App() {
               }`}
             >
               <MapPin size={19} />
-              {sidebarOpen && "Plan a Trip"}
+
+              {(sidebarOpen || mobileMenuOpen) && "Plan a Trip"}
             </button>
 
-            {/* Trip History */}
             <button
-              onClick={() => setActivePage("history")}
+              onClick={() => handleNavigation("history")}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
                 activePage === "history"
                   ? "bg-white/10 text-white"
@@ -111,80 +163,126 @@ function App() {
               }`}
             >
               <Clock size={19} />
-              {sidebarOpen && "Trip History"}
+
+              {(sidebarOpen || mobileMenuOpen) && "Trip History"}
             </button>
 
           </nav>
 
+          {/* Footer */}
           <div className="border-t border-white/10 p-4 text-xs text-slate-500">
-            {sidebarOpen && "AI Travel Planner"}
+            {(sidebarOpen || mobileMenuOpen) && "AI Travel Planner"}
           </div>
+
         </aside>
 
         {/* Main Content */}
         <main className="min-w-0 flex-1">
 
           {/* Header */}
-          <header className="flex h-20 items-center justify-between border-b border-white/10 px-5 md:px-8">
-            <div className="flex items-center gap-4">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/10 bg-slate-950/95 px-4 backdrop-blur md:px-8">
+
+            <div className="flex min-w-0 items-center gap-3 md:gap-4">
+
+              {/* Mobile Menu */}
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="rounded-lg p-2 text-slate-300 hover:bg-white/10 md:hidden"
+              >
+                <Menu size={22} />
+              </button>
+
+              {/* Desktop Sidebar Toggle */}
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="rounded-lg p-2 text-slate-300 hover:bg-white/10"
+                className="hidden rounded-lg p-2 text-slate-300 hover:bg-white/10 md:block"
               >
                 <Menu size={21} />
               </button>
 
-              <div>
-                <h1 className="text-lg font-semibold">
+              <div className="min-w-0">
+
+                <h1 className="truncate text-base font-semibold md:text-lg">
                   AI Travel Planner
                 </h1>
 
-                <p className="text-xs text-slate-400">
+                <p className="hidden text-xs text-slate-400 sm:block">
                   Your next journey starts here
                 </p>
+
               </div>
+
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300">
+            <div className="flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-2 text-xs text-slate-300 sm:px-3 sm:text-sm">
+
               <Sparkles size={16} className="text-blue-400" />
-              AI Powered
+
+              <span>AI Powered</span>
+
             </div>
+
           </header>
 
-          {/* Plan a Trip Page */}
+          {/* Plan a Trip */}
           {activePage === "plan" && (
-            <section className="mx-auto max-w-5xl px-5 py-12 md:px-8">
 
-              <div className="mb-10 text-center">
+            <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 md:px-8 md:py-12">
+
+              {/* Hero */}
+              <div className="mb-8 text-center md:mb-10">
+
                 <div className="mb-5 inline-flex rounded-2xl bg-blue-500/10 p-4 text-blue-400">
+
                   <Plane size={32} />
+
                 </div>
 
-                <h2 className="text-3xl font-bold tracking-tight md:text-5xl">
+                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+
                   Explore the world with{" "}
-                  <span className="text-blue-400">AI</span>
+
+                  <span className="text-blue-400">
+                    AI
+                  </span>
+
                 </h2>
 
-                <p className="mx-auto mt-4 max-w-2xl text-slate-400">
+                <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-400 sm:text-base">
+
                   Tell us where you want to go. Your AI travel assistant
                   will help you discover flights, hotels, and personalized
                   travel itineraries.
+
                 </p>
+
               </div>
 
+              {/* Travel Form */}
               <TravelForm
                 onSubmit={handlePlanTravel}
                 loading={loading}
               />
 
+              {/* Loading */}
+              {loading && <Loading />}
+
+              {/* Error */}
               {error && (
-                <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-400">
+
+                <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
+
                   {error}
+
                 </div>
+
               )}
 
-              {travelResult && (
-                <>
+              {/* Results */}
+              {travelResult && !loading && (
+
+                <div className="space-y-8">
+
                   <FlightResults
                     flightResult={travelResult.flight_result}
                   />
@@ -197,32 +295,31 @@ function App() {
                     itinerary={travelResult.itinerary}
                   />
 
-                  <div className="mt-8 rounded-2xl border border-white/10 bg-slate-900 p-6">
-                    <div className="mb-5 flex items-center gap-2">
-                      <Sparkles className="text-blue-400" size={22} />
+                  <AIResponse
+                    answer={travelResult.answer}
+                  />
 
-                      <h3 className="text-xl font-semibold text-blue-400">
-                        Your AI Travel Overview
-                      </h3>
-                    </div>
+                </div>
 
-                    <div className="whitespace-pre-wrap break-words leading-7 text-slate-300">
-                      {travelResult.answer || "No answer returned."}
-                    </div>
-                  </div>
-                </>
               )}
 
             </section>
+
           )}
 
-          {/* Trip History Page */}
+          {/* Trip History */}
           {activePage === "history" && (
-            <TripHistory onBack={handleNewTrip} />
+
+            <TripHistory
+              onBack={handleNewTrip}
+            />
+
           )}
 
         </main>
+
       </div>
+
     </div>
   );
 }

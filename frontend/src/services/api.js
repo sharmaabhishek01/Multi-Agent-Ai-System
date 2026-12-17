@@ -49,4 +49,27 @@ export const getTrips = async () => {
   return response.data;
 };
 
+
+// Delete one specific trip.
+export const deleteTrip = async (tripId) => {
+  const response = await API.delete(`/trips/${tripId}`, {
+    headers: {
+      "X-Client-Id": getClientId(),
+    },
+  });
+
+  return response.data;
+};
+
+// Delete all trips belonging to this client.
+export const deleteAllTrips = async () => {
+  const response = await API.delete("/trips", {
+    headers: {
+      "X-Client-Id": getClientId(),
+    },
+  });
+
+  return response.data;
+};
+
 export default API;
