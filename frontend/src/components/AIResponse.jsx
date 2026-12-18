@@ -9,36 +9,50 @@ function AIResponse({ answer }) {
   return (
     <section className="mt-8">
       <div className="mb-5 flex items-center gap-3">
-        <div className="rounded-xl bg-violet-500/10 p-3">
-          <Sparkles className="h-6 w-6 text-violet-400" />
+        <div className="rounded-xl bg-green-50 p-3">
+          <Sparkles className="h-6 w-6 text-green-700" />
         </div>
 
         <div>
-          <h2 className="text-xl font-semibold text-white">
+          <h2 className="text-xl font-semibold text-slate-800">
             AI Travel Insights
           </h2>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-500">
             Your personalized travel recommendations
           </p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-        <div className="prose prose-invert max-w-none
-          prose-headings:font-semibold
-          prose-headings:text-white
-          prose-p:text-slate-300
-          prose-li:text-slate-300
-          prose-strong:text-white
-          prose-a:text-violet-400
-          prose-a:no-underline
-          hover:prose-a:underline
-          prose-table:text-slate-300
-          prose-th:text-white
-          prose-td:border-slate-700
-          prose-th:border-slate-700
-          prose-hr:border-slate-700
-        ">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+        <div
+          className="
+            prose prose-slate max-w-none
+            prose-headings:font-semibold
+            prose-headings:text-slate-800
+            prose-p:leading-7
+            prose-p:text-slate-600
+            prose-li:text-slate-600
+            prose-strong:text-slate-800
+            prose-a:text-green-700
+            prose-a:no-underline
+            hover:prose-a:underline
+            prose-blockquote:border-green-500
+            prose-blockquote:text-slate-600
+            prose-code:rounded
+            prose-code:bg-slate-100
+            prose-code:px-1
+            prose-code:py-0.5
+            prose-code:text-green-800
+            prose-pre:rounded-xl
+            prose-pre:bg-slate-900
+            prose-pre:text-slate-100
+            prose-table:text-slate-600
+            prose-th:text-slate-800
+            prose-td:border-slate-200
+            prose-th:border-slate-200
+            prose-hr:border-slate-200
+          "
+        >
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{

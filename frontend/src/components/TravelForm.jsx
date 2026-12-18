@@ -44,7 +44,6 @@ function TravelForm({ onSubmit, loading }) {
         [name]: value,
       };
 
-      // Reset return date if it becomes earlier than departure date.
       if (
         name === "startDate" &&
         updated.endDate &&
@@ -109,32 +108,34 @@ Find suitable flight options, hotels, and create a detailed day-wise itinerary.
 Include estimated costs and practical travel recommendations.
     `.trim();
 
-    onSubmit(userQuery);
+    onSubmit(userQuery, { ...formData });
   };
 
   const inputClass =
-    "mt-2 w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60";
+    "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:bg-white focus:ring-4 focus:ring-green-500/10 disabled:cursor-not-allowed disabled:opacity-60";
 
-  const labelClass = "text-sm font-medium text-slate-300";
+  const labelClass = "text-sm font-medium text-slate-700";
+
+  const iconClass = "mr-1 inline text-green-600";
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-white/10 bg-slate-900 p-5 shadow-xl sm:p-6 md:p-8"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-200/50 sm:p-6 md:p-8"
     >
       {/* Header */}
       <div className="mb-7">
-        <div className="flex items-center gap-2">
-          <div className="rounded-lg bg-blue-500/10 p-2">
-            <Sparkles className="text-blue-400" size={20} />
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-green-100 p-2.5">
+            <Sparkles className="text-green-700" size={20} />
           </div>
 
-          <h3 className="text-xl font-semibold text-white">
+          <h3 className="text-xl font-semibold text-slate-900">
             Plan your next adventure
           </h3>
         </div>
 
-        <p className="mt-3 text-sm leading-6 text-slate-400">
+        <p className="mt-3 text-sm leading-6 text-slate-500">
           Tell us where you want to go. Your AI travel assistant
           will help organize your journey.
         </p>
@@ -144,7 +145,7 @@ Include estimated costs and practical travel recommendations.
       <div className="mb-5 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="destination" className={labelClass}>
-            <MapPin size={15} className="mr-1 inline text-blue-400" />
+            <MapPin size={15} className={iconClass} />
             Destination
           </label>
 
@@ -165,7 +166,7 @@ Include estimated costs and practical travel recommendations.
 
         <div>
           <label htmlFor="departureCity" className={labelClass}>
-            <Plane size={15} className="mr-1 inline text-blue-400" />
+            <Plane size={15} className={iconClass} />
             Departure City
           </label>
 
@@ -189,7 +190,7 @@ Include estimated costs and practical travel recommendations.
       <div className="mb-5 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="startDate" className={labelClass}>
-            <CalendarDays size={15} className="mr-1 inline text-blue-400" />
+            <CalendarDays size={15} className={iconClass} />
             Departure Date
           </label>
 
@@ -208,7 +209,7 @@ Include estimated costs and practical travel recommendations.
 
         <div>
           <label htmlFor="endDate" className={labelClass}>
-            <CalendarDays size={15} className="mr-1 inline text-blue-400" />
+            <CalendarDays size={15} className={iconClass} />
             Return Date
           </label>
 
@@ -230,7 +231,7 @@ Include estimated costs and practical travel recommendations.
       <div className="mb-5 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="travelers" className={labelClass}>
-            <Users size={15} className="mr-1 inline text-blue-400" />
+            <Users size={15} className={iconClass} />
             Number of Travelers
           </label>
 
@@ -252,7 +253,7 @@ Include estimated costs and practical travel recommendations.
 
         <div>
           <label htmlFor="budget" className={labelClass}>
-            <Wallet size={15} className="mr-1 inline text-blue-400" />
+            <Wallet size={15} className={iconClass} />
             Total Budget
           </label>
 
@@ -279,7 +280,7 @@ Include estimated costs and practical travel recommendations.
       <div className="mb-7">
         <label htmlFor="preferences" className={labelClass}>
           Additional Preferences
-          <span className="ml-2 font-normal text-slate-500">
+          <span className="ml-2 font-normal text-slate-400">
             (Optional)
           </span>
         </label>
@@ -296,7 +297,7 @@ Include estimated costs and practical travel recommendations.
           disabled={loading}
         />
 
-        <p className="mt-2 text-right text-xs text-slate-500">
+        <p className="mt-2 text-right text-xs text-slate-400">
           {formData.preferences.length}/1000
         </p>
       </div>
@@ -305,7 +306,7 @@ Include estimated costs and practical travel recommendations.
       {error && (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300"
+          className="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <p>{error}</p>
@@ -316,7 +317,7 @@ Include estimated costs and practical travel recommendations.
       <button
         type="submit"
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-4 font-semibold text-white transition hover:bg-blue-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-green-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? (
           <>
@@ -332,7 +333,7 @@ Include estimated costs and practical travel recommendations.
         )}
       </button>
 
-      <p className="mt-4 text-center text-xs text-slate-500">
+      <p className="mt-4 text-center text-xs text-slate-400">
         Your travel plan is AI-generated. Verify travel details before booking.
       </p>
     </form>

@@ -11,7 +11,7 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-API_KEY = os.getenv("AVIATIONSTACK_API_KEY")
+API_KEY = os.getenv("APILAYER_ACCESS_KEY")
 
 API_BASE_URL = "https://api.apilayer.net/aviationstack/v1"
 

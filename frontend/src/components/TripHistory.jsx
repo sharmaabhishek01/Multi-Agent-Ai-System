@@ -36,7 +36,6 @@ function TripHistory({ onBack }) {
   const [deletingId, setDeletingId] = useState(null);
   const [deletingAll, setDeletingAll] = useState(false);
 
-  // Fetch Trip History
   const fetchTrips = async (isRefresh = false) => {
     try {
       if (isRefresh) {
@@ -71,7 +70,6 @@ function TripHistory({ onBack }) {
     fetchTrips();
   }, []);
 
-  // Search Trips
   const filteredTrips = useMemo(() => {
     const search = searchQuery.trim().toLowerCase();
 
@@ -82,7 +80,6 @@ function TripHistory({ onBack }) {
     );
   }, [trips, searchQuery]);
 
-  // Delete Individual Trip
   const handleDeleteTrip = async (tripId) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this travel plan?"
@@ -115,7 +112,6 @@ function TripHistory({ onBack }) {
     }
   };
 
-  // Delete All Trips
   const handleDeleteAll = async () => {
     const confirmed = window.confirm(
       "Are you sure you want to delete ALL your travel history? This action cannot be undone."
@@ -143,7 +139,6 @@ function TripHistory({ onBack }) {
     }
   };
 
-  // Format Date
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
 
@@ -165,18 +160,17 @@ function TripHistory({ onBack }) {
 
         <button
           onClick={() => setSelectedTrip(null)}
-          className="mb-6 flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300"
+          className="mb-6 flex items-center gap-2 text-sm font-medium text-green-700 transition hover:text-green-800"
         >
           <ArrowLeft size={18} />
           Back to Trip History
         </button>
 
         <div className="mb-5 flex justify-end">
-
           <button
             onClick={() => handleDeleteTrip(selectedTrip.id)}
             disabled={deletingId === selectedTrip.id}
-            className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
           >
             <Trash2 size={16} />
 
@@ -184,42 +178,46 @@ function TripHistory({ onBack }) {
               ? "Deleting..."
               : "Delete Trip"}
           </button>
-
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-slate-900 p-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
 
           <div className="mb-5 flex items-center gap-3">
-
-            <div className="rounded-xl bg-blue-500/10 p-3">
-              <Plane className="text-blue-400" size={24} />
+            <div className="rounded-xl bg-green-50 p-3">
+              <Plane className="text-green-700" size={24} />
             </div>
 
             <div>
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-slate-800">
                 Saved Travel Plan
               </h2>
 
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-500">
                 {formatDate(selectedTrip.created_at)}
               </p>
             </div>
-
           </div>
 
-          <p className="mb-6 rounded-xl bg-slate-800/70 p-4 text-sm text-slate-300">
+          <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
             {selectedTrip.query}
           </p>
 
-          <div className="prose prose-invert max-w-none
-            prose-headings:text-white
-            prose-p:text-slate-300
-            prose-li:text-slate-300
-            prose-strong:text-white
-            prose-a:text-blue-400
-            prose-th:text-white
-            prose-td:text-slate-300
-          ">
+          <div
+            className="
+              prose prose-slate max-w-none
+              prose-headings:text-slate-800
+              prose-p:text-slate-600
+              prose-li:text-slate-600
+              prose-strong:text-slate-800
+              prose-a:text-green-700
+              prose-a:no-underline
+              hover:prose-a:underline
+              prose-th:text-slate-800
+              prose-td:text-slate-600
+              prose-td:border-slate-200
+              prose-th:border-slate-200
+            "
+          >
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
@@ -232,7 +230,9 @@ function TripHistory({ onBack }) {
                 ),
               }}
             >
-              {result.answer || "No saved answer available."}
+              {typeof result.answer === "string"
+                ? result.answer
+                : "No saved answer available."}
             </ReactMarkdown>
           </div>
 
@@ -248,25 +248,21 @@ function TripHistory({ onBack }) {
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
 
         <div>
-
           <div className="mb-2 flex items-center gap-2">
+            <Clock className="text-green-700" size={22} />
 
-            <Clock className="text-blue-400" size={22} />
-
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="text-2xl font-bold text-slate-800">
               Trip History
             </h2>
-
           </div>
 
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-500">
             View and manage your previously generated travel plans.
           </p>
 
-          <p className="mt-2 text-sm text-blue-400">
+          <p className="mt-2 text-sm font-medium text-green-700">
             {trips.length} {trips.length === 1 ? "Trip" : "Trips"} Saved
           </p>
-
         </div>
 
         {/* Actions */}
@@ -275,7 +271,7 @@ function TripHistory({ onBack }) {
           <button
             onClick={() => fetchTrips(true)}
             disabled={loading || refreshing || deletingAll}
-            className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/10 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -289,7 +285,7 @@ function TripHistory({ onBack }) {
             <button
               onClick={handleDeleteAll}
               disabled={deletingAll || loading}
-              className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
             >
               <Trash2 size={16} />
 
@@ -298,30 +294,23 @@ function TripHistory({ onBack }) {
           )}
 
         </div>
-
       </div>
 
       {/* Error */}
       {error && (
-
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-400">
-
+        <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <AlertTriangle size={18} />
-
           {error}
-
         </div>
-
       )}
 
       {/* Search */}
       {!loading && trips.length > 0 && (
-
         <div className="relative mb-6">
 
           <Search
             size={19}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
           />
 
           <input
@@ -329,95 +318,84 @@ function TripHistory({ onBack }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search trips by destination or query..."
-            className="w-full rounded-xl border border-white/10 bg-slate-900 py-3 pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
+            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-2 focus:ring-green-100"
           />
 
         </div>
-
       )}
 
       {/* Loading */}
       {loading && (
-
-        <div className="py-16 text-center text-slate-400">
-
+        <div className="py-16 text-center text-slate-500">
           <RefreshCw
-            className="mx-auto mb-4 animate-spin text-blue-400"
+            className="mx-auto mb-4 animate-spin text-green-600"
             size={28}
           />
 
           Loading your trips...
-
         </div>
-
       )}
 
       {/* Empty State */}
       {!loading && trips.length === 0 && (
-
-        <div className="rounded-2xl border border-white/10 bg-slate-900 p-10 text-center">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
 
           <MapPin
-            className="mx-auto mb-4 text-slate-500"
+            className="mx-auto mb-4 text-slate-400"
             size={35}
           />
 
-          <h3 className="text-lg font-semibold text-white">
+          <h3 className="text-lg font-semibold text-slate-800">
             No trips found
           </h3>
 
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-slate-500">
             Generate your first travel plan to see it here.
           </p>
 
           <button
             onClick={onBack}
-            className="mt-5 rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium hover:bg-blue-500"
+            className="mt-5 rounded-xl bg-green-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-green-700"
           >
             Plan a Trip
           </button>
 
         </div>
-
       )}
 
       {/* No Search Results */}
       {!loading && trips.length > 0 && filteredTrips.length === 0 && (
-
-        <div className="rounded-2xl border border-white/10 bg-slate-900 p-10 text-center">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
 
           <Search
-            className="mx-auto mb-4 text-slate-500"
+            className="mx-auto mb-4 text-slate-400"
             size={32}
           />
 
-          <h3 className="font-semibold text-white">
+          <h3 className="font-semibold text-slate-800">
             No matching trips
           </h3>
 
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-slate-500">
             Try searching with a different destination.
           </p>
 
         </div>
-
       )}
 
       {/* Trip Cards */}
       {!loading && filteredTrips.length > 0 && (
-
         <div className="grid gap-4 md:grid-cols-2">
 
           {filteredTrips.map((trip) => (
-
             <div
               key={trip.id}
-              className="rounded-2xl border border-white/10 bg-slate-900 p-5 transition hover:border-blue-500/40 hover:bg-slate-900/80"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-green-200 hover:shadow-md"
             >
 
               <div className="mb-4 flex items-center justify-between">
 
-                <span className="rounded-lg bg-blue-500/10 p-3 text-blue-400">
+                <span className="rounded-lg bg-green-50 p-3 text-green-700">
                   <MapPin size={20} />
                 </span>
 
@@ -425,41 +403,34 @@ function TripHistory({ onBack }) {
                   onClick={() => handleDeleteTrip(trip.id)}
                   disabled={deletingId === trip.id || deletingAll}
                   title="Delete trip"
-                  className="rounded-lg p-2 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                 >
                   <Trash2 size={18} />
                 </button>
 
               </div>
 
-              <h3 className="mb-3 line-clamp-2 font-semibold text-white">
+              <h3 className="mb-3 line-clamp-2 font-semibold text-slate-800">
                 {trip.query || "Travel Plan"}
               </h3>
 
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-
+              <div className="flex items-center gap-2 text-xs text-slate-500">
                 <CalendarDays size={14} />
-
                 {formatDate(trip.created_at)}
-
               </div>
 
               <button
                 onClick={() => setSelectedTrip(trip)}
-                className="mt-5 flex items-center gap-2 text-sm font-medium text-blue-400 transition hover:text-blue-300"
+                className="mt-5 flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:text-green-800"
               >
                 <Sparkles size={16} />
-
                 View Travel Plan
-
               </button>
 
             </div>
-
           ))}
 
         </div>
-
       )}
 
     </section>

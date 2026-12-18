@@ -12,12 +12,14 @@ import {
 } from "lucide-react";
 
 import TravelForm from "./components/TravelForm";
+import TripOverview from "./components/TripOverview";
 import FlightResults from "./components/FlightResults";
 import HotelResults from "./components/HotelResults";
 import Itinerary from "./components/Itinerary";
 import TripHistory from "./components/TripHistory";
 import AIResponse from "./components/AIResponse";
 import Loading from "./components/Loading";
+import TravelMap from "./components/TravelMap";
 
 import { planTravel } from "./services/api";
 
@@ -28,15 +30,17 @@ function App() {
 
   const [loading, setLoading] = useState(false);
   const [travelResult, setTravelResult] = useState(null);
+  const [tripDetails, setTripDetails] = useState(null);
   const [error, setError] = useState("");
 
   const [threadId] = useState(() => crypto.randomUUID());
 
-  const handlePlanTravel = async (query) => {
+  const handlePlanTravel = async (query, formData) => {
     try {
       setLoading(true);
       setError("");
       setTravelResult(null);
+      setTripDetails(formData);
       setActivePage("plan");
       setMobileMenuOpen(false);
 
@@ -57,6 +61,7 @@ function App() {
 
   const handleNewTrip = () => {
     setTravelResult(null);
+    setTripDetails(null);
     setError("");
     setActivePage("plan");
     setMobileMenuOpen(false);
@@ -87,13 +92,11 @@ function App() {
             flex flex-col border-r border-slate-200 bg-white
             shadow-sm transition-all duration-300
             md:sticky md:top-0 md:h-screen md:translate-x-0
-            ${
-              mobileMenuOpen
-                ? "translate-x-0 w-64"
-                : "-translate-x-full w-64"
+            ${mobileMenuOpen
+              ? "translate-x-0 w-64"
+              : "-translate-x-full w-64"
             }
-            ${
-              sidebarOpen ? "md:w-64" : "md:w-20"
+            ${sidebarOpen ? "md:w-64" : "md:w-20"
             }
           `}
         >
@@ -143,11 +146,10 @@ function App() {
 
             <button
               onClick={() => handleNavigation("plan")}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${
-                activePage === "plan"
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${activePage === "plan"
                   ? "bg-green-50 text-green-700"
                   : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
-              }`}
+                }`}
             >
               <MapPin size={19} />
 
@@ -156,11 +158,10 @@ function App() {
 
             <button
               onClick={() => handleNavigation("history")}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${
-                activePage === "history"
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${activePage === "history"
                   ? "bg-green-50 text-green-700"
                   : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
-              }`}
+                }`}
             >
               <Clock size={19} />
 
@@ -230,58 +231,56 @@ function App() {
             <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 md:px-8 md:py-12">
 
               {/* Hero */}
-              <div className="mb-8 text-center md:mb-10">
+              {!travelResult && (
+                <div className="mb-8 text-center md:mb-10">
 
-                <div className="mb-5 inline-flex rounded-2xl bg-green-100 p-4 text-green-700">
+                  <div className="mb-5 inline-flex rounded-2xl bg-green-100 p-4 text-green-700">
+                    <Plane size={32} />
+                  </div>
 
-                  <Plane size={32} />
+                  <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
+                    Explore the world with{" "}
+                    <span className="text-green-600">AI</span>
+                  </h2>
+
+                  <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
+                    Tell us where you want to go. Your AI travel assistant
+                    will help you discover flights, hotels, and personalized
+                    travel itineraries.
+                  </p>
 
                 </div>
-
-                <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
-
-                  Explore the world with{" "}
-
-                  <span className="text-green-600">
-                    AI
-                  </span>
-
-                </h2>
-
-                <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
-
-                  Tell us where you want to go. Your AI travel assistant
-                  will help you discover flights, hotels, and personalized
-                  travel itineraries.
-
-                </p>
-
-              </div>
+              )}
 
               {/* Travel Form */}
-              <TravelForm
-                onSubmit={handlePlanTravel}
-                loading={loading}
-              />
+              {!travelResult && (
+                <TravelForm
+                  onSubmit={handlePlanTravel}
+                  loading={loading}
+                />
+              )}
 
               {/* Loading */}
               {loading && <Loading />}
 
               {/* Error */}
               {error && (
-
                 <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-
                   {error}
-
                 </div>
-
               )}
 
               {/* Results */}
               {travelResult && !loading && (
 
                 <div className="space-y-8">
+
+                  <TripOverview tripDetails={tripDetails} />
+
+                  <TravelMap
+                    destination={tripDetails?.destination}
+                    itinerary={travelResult.itinerary}
+                  />
 
                   <FlightResults
                     flightResult={travelResult.flight_result}
