@@ -1,88 +1,98 @@
 
 import os
-import logging
 import re
+import logging
 import requests
 
+from pathlib import Path
 from functools import lru_cache
 from dotenv import load_dotenv
 
-load_dotenv()
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(BASE_DIR / ".env", override=True)
 
 log = logging.getLogger(__name__)
 
-API_KEY = os.getenv("APILAYER_ACCESS_KEY")
+API_KEY = os.getenv("AVIATIONSTACK_API_KEY")
 
 API_BASE_URL = "https://api.apilayer.net/aviationstack/v1"
 
-
-# ============================================================
-# 1. API CONFIGURATION
-# ============================================================
-
-if not API_KEY:
-    raise RuntimeError(
-        "AVIATIONSTACK_API_KEY is missing from .env file"
-    )
+TIMEOUT = 20
 
 session = requests.Session()
 
-
-# ============================================================
-# 2. HELPER: API REQUEST
-# ============================================================
-
-def aviationstack_request(endpoint, params=None):
-
-    request_params = {
-        "access_key": API_KEY,
-        **(params or {})
-    }
-
-    try:
-        response = session.get(
-            f"{API_BASE_URL}/{endpoint}",
-            params=request_params,
-            timeout=20
-        )
-
-        response.raise_for_status()
-
-        data = response.json()
-
-        if "error" in data:
-            raise RuntimeError(
-                data["error"].get(
-                    "message",
-                    "Aviationstack API error"
-                )
-            )
-
-        return data
-
-    except requests.RequestException:
-        log.exception("Aviationstack HTTP request failed")
-        raise
-
-    except ValueError:
-        log.exception("Invalid JSON returned by Aviationstack")
-        raise
+# Common Indian airport codes.
+# Rishikesh uses Dehradun (Jolly Grant) airport.
+AIRPORT_CODES = {
+    "delhi": "DEL",
+    "new delhi": "DEL",
+    "mumbai": "BOM",
+    "bombay": "BOM",
+    "bangalore": "BLR",
+    "bengaluru": "BLR",
+    "chennai": "MAA",
+    "kolkata": "CCU",
+    "hyderabad": "HYD",
+    "pune": "PNQ",
+    "jaipur": "JAI",
+    "lucknow": "LKO",
+    "varanasi": "VNS",
+    "patna": "PAT",
+    "dehradun": "DED",
+    "rishikesh": "DED",
+    "ahmedabad": "AMD",
+    "goa": "GOI",
+    "kochi": "COK",
+    "cochin": "COK",
+    "amritsar": "ATQ",
+    "chandigarh": "IXC",
+    "indore": "IDR",
+    "bhopal": "BHO",
+    "nagpur": "NAG",
+    "srinagar": "SXR",
+    "guwahati": "GAU",
+    "jodhpur": "JDH",
+    "udaipur": "UDR",
+    "surat": "STV",
+    "ranchi": "IXR",
+    "gaya": "GAY",
+    "darbhanga": "DBR",
+}
 
 
-# ============================================================
-# 3. EXTRACT TRAVEL DETAILS
-# ============================================================
+# --------------------------------------------------
+# AIRPORT CODE LOOKUP
+# --------------------------------------------------
+
+@lru_cache(maxsize=100)
+def get_airport_code(city):
+
+    city = city.strip().lower()
+
+    if city in AIRPORT_CODES:
+        return AIRPORT_CODES[city]
+
+    # Allow users to enter an IATA code directly.
+    if re.fullmatch(r"[a-z]{3}", city):
+        return city.upper()
+
+    return None
+
+
+# --------------------------------------------------
+# EXTRACT ROUTE FROM USER QUERY
+# --------------------------------------------------
 
 def extract_travel_details(query):
 
     route_match = re.search(
-        r"from\s+(.+?)\s+to\s+(.+?)(?:\.|\n)",
-        query,
-        re.IGNORECASE
-    )
-
-    date_match = re.search(
-        r"Travel dates:\s*(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})",
+        r"\bfrom\s+(.+?)\s+to\s+(.+?)"
+        r"(?=\s+(?:for|between|during|on|starting|with|budget|travel dates)\b"
+        r"|[.,;\n]|$)",
         query,
         re.IGNORECASE
     )
@@ -93,72 +103,74 @@ def extract_travel_details(query):
     departure_city = route_match.group(1).strip()
     destination_city = route_match.group(2).strip()
 
-    departure_date = (
-        date_match.group(1) if date_match else None
-    )
-
     return {
         "departure_city": departure_city,
-        "destination_city": destination_city,
-        "departure_date": departure_date
+        "destination_city": destination_city
     }
 
 
-# ============================================================
-# 4. FIND AIRPORT IATA CODE
-# ============================================================
+# --------------------------------------------------
+# AVIATIONSTACK API REQUEST
+# --------------------------------------------------
 
-@lru_cache(maxsize=100)
-def get_airport_code(city):
+def aviationstack_request(endpoint, params=None):
 
-    data = aviationstack_request(
-        "airports",
-        {
-            "search": city,
-            "limit": 20
-        }
-    )
-
-    airports = data.get("data", [])
-
-    if not airports:
-        return None
-
-    city_normalized = city.strip().lower()
-
-    # Prefer airports whose city name exactly matches.
-    exact_matches = [
-        airport for airport in airports
-        if (
-            airport.get("city_name", "").strip().lower()
-            == city_normalized
-            and airport.get("iata_code")
+    if not API_KEY:
+        raise RuntimeError(
+            "APILAYER_ACCESS_KEY is missing from the root .env file."
         )
-    ]
 
-    if exact_matches:
-        return exact_matches[0]["iata_code"]
+    request_params = {
+        "access_key": API_KEY,
+        **(params or {})
+    }
 
-    # Otherwise, use an airport-name match.
-    name_matches = [
-        airport for airport in airports
-        if (
-            city_normalized in
-            airport.get("airport_name", "").lower()
-            and airport.get("iata_code")
+    try:
+        response = session.get(
+            f"{API_BASE_URL}/{endpoint}",
+            params=request_params,
+            timeout=TIMEOUT
         )
-    ]
 
-    if name_matches:
-        return name_matches[0]["iata_code"]
+        if response.status_code == 401:
+            raise RuntimeError(
+                "Invalid Aviationstack API key. "
+                "Check APILAYER_ACCESS_KEY in your root .env file."
+            )
 
-    # Avoid selecting an arbitrary airport.
-    return None
+        if response.status_code == 403:
+            raise RuntimeError(
+                "Your Aviationstack subscription does not allow this request."
+            )
+
+        if response.status_code == 429:
+            raise RuntimeError(
+                "Aviationstack API request limit reached."
+            )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        if "error" in data:
+            error = data["error"]
+            raise RuntimeError(
+                error.get("message", "Aviationstack API error")
+            )
+
+        return data
+
+    except requests.Timeout:
+        raise RuntimeError("Aviationstack request timed out.")
+
+    except requests.RequestException:
+        log.exception("Aviationstack network request failed")
+        raise RuntimeError("Unable to connect to Aviationstack.")
 
 
-# ============================================================
-# 5. SEARCH REAL-TIME FLIGHTS
-# ============================================================
+# --------------------------------------------------
+# SEARCH FLIGHTS
+# --------------------------------------------------
 
 def search_flights(query):
 
@@ -166,54 +178,49 @@ def search_flights(query):
 
     if not details:
         return (
-            "Unable to identify departure city and destination "
-            "from the travel request."
+            "I could not identify the departure and destination cities. "
+            "Please provide your route in this format: "
+            "'from Delhi to Mumbai'."
         )
 
     departure_city = details["departure_city"]
     destination_city = details["destination_city"]
-    departure_date = details["departure_date"]
+
+    departure_code = get_airport_code(departure_city)
+    destination_code = get_airport_code(destination_city)
+
+    if not departure_code:
+        return (
+            f"I could not identify an airport code for {departure_city}. "
+            "Please provide its three-letter IATA airport code."
+        )
+
+    if not destination_code:
+        return (
+            f"I could not identify an airport code for {destination_city}. "
+            "Please provide its three-letter IATA airport code."
+        )
 
     try:
 
-        # Resolve airport codes.
-        departure_code = get_airport_code(departure_city)
-
-        destination_code = get_airport_code(destination_city)
-
-        if not departure_code:
-            return (
-                f"Could not identify an airport for "
-                f"{departure_city}. Please check the city name."
-            )
-
-        if not destination_code:
-            return (
-                f"Could not identify an airport for "
-                f"{destination_city}. Please check the city name."
-            )
-
-        # Search only real-time flights on the requested route.
         data = aviationstack_request(
             "flights",
             {
                 "dep_iata": departure_code,
                 "arr_iata": destination_code,
-                "limit": 10
+                "limit": 5
             }
         )
 
         flights = data.get("data", [])
 
         if not flights:
-
             return (
-                f"No matching real-time flight records were found "
-                f"for {departure_city} ({departure_code}) to "
+                f"No real-time flight records were found for "
+                f"{departure_city} ({departure_code}) to "
                 f"{destination_city} ({destination_code}).\n\n"
-                "Note: Future flight schedules and ticket prices "
-                "are not available through the Aviationstack "
-                "Free Plan."
+                "This API returns real-time flight information, "
+                "not guaranteed future booking options or ticket prices."
             )
 
         results = []
@@ -225,82 +232,59 @@ def search_flights(query):
             airline = flight.get("airline") or {}
             flight_info = flight.get("flight") or {}
 
-            actual_departure = departure.get(
-                "iata"
-            )
+            # Validate the requested route.
+            if departure.get("iata") != departure_code:
+                continue
 
-            actual_arrival = arrival.get(
-                "iata"
-            )
-
-            # Validate the returned route.
-            if (
-                actual_departure != departure_code
-                or actual_arrival != destination_code
-            ):
+            if arrival.get("iata") != destination_code:
                 continue
 
             results.append({
-                "airline": airline.get("name", "Unknown"),
-                "flight_number": flight_info.get(
-                    "iata", "Unknown"
-                ),
-                "departure_airport": departure.get(
-                    "airport", departure_city
-                ),
-                "departure_iata": actual_departure,
-                "arrival_airport": arrival.get(
-                    "airport", destination_city
-                ),
-                "arrival_iata": actual_arrival,
-                "departure_time": departure.get(
-                    "scheduled", "Not available"
-                ),
-                "arrival_time": arrival.get(
-                    "scheduled", "Not available"
-                ),
-                "status": flight.get(
-                    "flight_status", "Unknown"
-                )
+                "airline": airline.get("name") or "Unknown",
+                "flight_number": flight_info.get("iata") or "Unknown",
+                "departure_airport": departure.get("airport") or departure_city,
+                "arrival_airport": arrival.get("airport") or destination_city,
+                "departure_time": departure.get("scheduled") or "Not available",
+                "arrival_time": arrival.get("scheduled") or "Not available",
+                "status": flight.get("flight_status") or "Unknown"
             })
 
         if not results:
             return (
-                "Aviationstack returned flight records, but "
-                "none passed the requested route validation."
+                f"No matching live flights were found for "
+                f"{departure_city} to {destination_city}."
             )
 
-        # Preserve the text response expected by the current frontend.
-        formatted_results = [
+        # Format response for LangGraph and React frontend.
+        output = [
             "REAL-TIME FLIGHT INFORMATION",
             f"Route: {departure_city} to {destination_city}",
-            f"Airports: {departure_code} to {destination_code}",
+            f"Airport codes: {departure_code} to {destination_code}",
             "",
-            "These are live flight records, not future booking options."
+            "Note: These are live flight records, not future booking options.",
+            ""
         ]
 
-        for index, flight in enumerate(results, 1):
+        for index, flight in enumerate(results, start=1):
 
-            formatted_results.append(
-                f"""
-Flight {index}
-Airline: {flight['airline']}
-Flight Number: {flight['flight_number']}
-Departure: {flight['departure_airport']} ({flight['departure_iata']})
-Arrival: {flight['arrival_airport']} ({flight['arrival_iata']})
-Departure Time: {flight['departure_time']}
-Arrival Time: {flight['arrival_time']}
-Status: {flight['status']}
-"""
+            output.append(
+                f"Flight {index}\n"
+                f"Airline: {flight['airline']}\n"
+                f"Flight Number: {flight['flight_number']}\n"
+                f"Departure Airport: {flight['departure_airport']}\n"
+                f"Arrival Airport: {flight['arrival_airport']}\n"
+                f"Departure Time: {flight['departure_time']}\n"
+                f"Arrival Time: {flight['arrival_time']}\n"
+                f"Status: {flight['status']}\n"
             )
 
-        return "\n".join(formatted_results)
+        return "\n".join(output)
 
-    except Exception:
+    except Exception as error:
 
-        log.exception("Flight search failed")
+        log.error("Flight search failed: %s", error)
 
         return (
             "Flight information is temporarily unavailable. "
-            "Please try again later."
+            f"Reason: {error}"
         )

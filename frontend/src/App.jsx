@@ -147,8 +147,8 @@ function App() {
             <button
               onClick={() => handleNavigation("plan")}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${activePage === "plan"
-                  ? "bg-green-50 text-green-700"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
+                ? "bg-green-50 text-green-700"
+                : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
                 }`}
             >
               <MapPin size={19} />
@@ -159,8 +159,8 @@ function App() {
             <button
               onClick={() => handleNavigation("history")}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-medium transition ${activePage === "history"
-                  ? "bg-green-50 text-green-700"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
+                ? "bg-green-50 text-green-700"
+                : "text-slate-500 hover:bg-slate-50 hover:text-green-700"
                 }`}
             >
               <Clock size={19} />
@@ -271,35 +271,43 @@ function App() {
               )}
 
               {/* Results */}
-              {travelResult && !loading && (
-
+              {tripDetails && (loading || travelResult) && (
                 <div className="space-y-8">
 
-                  <TripOverview tripDetails={tripDetails} />
-
-                  <TravelMap
-                    destination={tripDetails?.destination}
-                    itinerary={travelResult.itinerary}
-                  />
-
+                  {/* Flight Results and Loading State */}
                   <FlightResults
-                    flightResult={travelResult.flight_result}
+                    flightResult={travelResult?.flight_result}
+                    loading={loading}
                   />
 
-                  <HotelResults
-                    hotelResult={travelResult.hotel_result}
-                  />
+                  {/* Remaining Travel Results */}
+                  {travelResult && !loading && (
+                    <>
+                      <TripOverview tripDetails={tripDetails} />
 
-                  <Itinerary
-                    itinerary={travelResult.itinerary}
-                  />
+                      <TravelMap
+                        destination={tripDetails?.destination}
+                        itinerary={travelResult.itinerary}
+                      />
 
-                  <AIResponse
-                    answer={travelResult.answer}
-                  />
+                      <HotelResults
+                        hotelResult={travelResult?.hotel_result}
+                        loading={loading}
+                      />
+
+                      <Itinerary
+                        itinerary={travelResult?.itinerary}
+                        loading={loading}
+                      />
+
+                      <AIResponse
+                        answer={travelResult?.answer}
+                        loading={loading}
+                      />
+                    </>
+                  )}
 
                 </div>
-
               )}
 
             </section>

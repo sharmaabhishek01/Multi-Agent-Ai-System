@@ -49,6 +49,18 @@ export const getTrips = async () => {
   return response.data;
 };
 
+// Fetch one complete saved travel plan.
+export const getTrip = async (tripId) => {
+  const response = await API.get(`/trips/${tripId}`, {
+    headers: {
+      "X-Client-Id": getClientId(),
+    },
+  });
+
+  return response.data;
+};
+
+
 
 // Delete one specific trip.
 export const deleteTrip = async (tripId) => {

@@ -306,6 +306,18 @@ function MapUpdater({ position, routeStops }) {
   return null;
 }
 
+// Hide attractions that are already included in the itinerary.
+function getUniqueAttractions(attractions, routeStops) {
+  const itineraryPlaces = new Set(
+    routeStops.map((stop) => stop.name.trim().toLowerCase())
+  );
+
+  return attractions.filter(
+    (attraction) =>
+      !itineraryPlaces.has(attraction.name.trim().toLowerCase())
+  );
+}
+
 function TravelMap({ destination, itinerary }) {
   const [position, setPosition] = useState(DEFAULT_POSITION);
 
@@ -327,6 +339,11 @@ function TravelMap({ destination, itinerary }) {
   const [roadRouteError, setRoadRouteError] = useState("");
 
   const dayGroups = groupStopsByDay(routeStops);
+
+  const uniqueAttractions = getUniqueAttractions(
+    attractions,
+    routeStops
+  );
 
   // Find destination coordinates.
   useEffect(() => {
@@ -780,9 +797,9 @@ function TravelMap({ destination, itinerary }) {
           </p>
         )}
 
-        {!attractionsLoading && attractions.length > 0 && (
+        {!attractionsLoading && uniqueAttractions.length > 0 && (
           <p className="mt-2 text-sm font-medium text-green-700">
-            {attractions.length} nearby attractions found
+            {uniqueAttractions.length} nearby attractions found
           </p>
         )}
 
@@ -828,7 +845,7 @@ function TravelMap({ destination, itinerary }) {
           )}
 
           {/* Nearby tourist attractions */}
-          {attractions.map((attraction) => (
+          {uniqueAttractions.map((attraction) => (
             <Marker
               key={attraction.id}
               position={[attraction.lat, attraction.lon]}
@@ -903,6 +920,21 @@ function TravelMap({ destination, itinerary }) {
             );
           })}
         </MapContainer>
+
+        {/* Destination loading overlay */}
+        {locationLoading && (
+          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]">
+            <div className="flex flex-col items-center rounded-2xl border border-white/20 bg-white/95 px-7 py-6 text-center shadow-xl">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-green-100 border-t-green-600" />
+              <p className="mt-4 font-semibold text-slate-900">
+                Locating your destination...
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Please wait while we load the map.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Road route summary */}

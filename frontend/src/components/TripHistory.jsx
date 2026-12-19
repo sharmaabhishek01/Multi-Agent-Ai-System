@@ -19,6 +19,7 @@ import remarkGfm from "remark-gfm";
 
 import {
   getTrips,
+  getTrip,
   deleteTrip,
   deleteAllTrips,
 } from "../services/api";
@@ -29,6 +30,7 @@ function TripHistory({ onBack }) {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [viewingTripId, setViewingTripId] = useState(null);
 
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -36,6 +38,7 @@ function TripHistory({ onBack }) {
   const [deletingId, setDeletingId] = useState(null);
   const [deletingAll, setDeletingAll] = useState(false);
 
+  // Fetch all saved trips.
   const fetchTrips = async (isRefresh = false) => {
     try {
       if (isRefresh) {
@@ -70,6 +73,7 @@ function TripHistory({ onBack }) {
     fetchTrips();
   }, []);
 
+  // Search trips.
   const filteredTrips = useMemo(() => {
     const search = searchQuery.trim().toLowerCase();
 
@@ -80,6 +84,33 @@ function TripHistory({ onBack }) {
     );
   }, [trips, searchQuery]);
 
+  // Fetch one complete saved travel plan.
+  const handleViewTrip = async (tripId) => {
+    try {
+      setViewingTripId(tripId);
+      setError("");
+
+      const response = await getTrip(tripId);
+
+      if (!response.trip) {
+        throw new Error("Saved travel plan was not found.");
+      }
+
+      setSelectedTrip(response.trip);
+    } catch (err) {
+      console.error("Fetch saved trip error:", err);
+
+      setError(
+        err.response?.data?.detail ||
+        err.message ||
+        "Unable to load this travel plan."
+      );
+    } finally {
+      setViewingTripId(null);
+    }
+  };
+
+  // Delete one trip.
   const handleDeleteTrip = async (tripId) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this travel plan?"
@@ -112,6 +143,7 @@ function TripHistory({ onBack }) {
     }
   };
 
+  // Delete all trips.
   const handleDeleteAll = async () => {
     const confirmed = window.confirm(
       "Are you sure you want to delete ALL your travel history? This action cannot be undone."
@@ -139,6 +171,7 @@ function TripHistory({ onBack }) {
     }
   };
 
+  // Format saved date.
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
 
@@ -151,7 +184,10 @@ function TripHistory({ onBack }) {
     return parsedDate.toLocaleString();
   };
 
-  // Selected Trip Details
+  // ==========================================
+  // SELECTED TRIP DETAILS
+  // ==========================================
+
   if (selectedTrip) {
     const result = selectedTrip.result || {};
 
@@ -240,6 +276,10 @@ function TripHistory({ onBack }) {
       </section>
     );
   }
+
+  // ==========================================
+  // TRIP HISTORY LIST
+  // ==========================================
 
   return (
     <section className="mx-auto max-w-5xl px-5 py-10 md:px-8">
@@ -420,11 +460,24 @@ function TripHistory({ onBack }) {
               </div>
 
               <button
-                onClick={() => setSelectedTrip(trip)}
-                className="mt-5 flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:text-green-800"
+                onClick={() => handleViewTrip(trip.id)}
+                disabled={viewingTripId !== null}
+                className="mt-5 flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:text-green-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Sparkles size={16} />
-                View Travel Plan
+                {viewingTripId === trip.id ? (
+                  <>
+                    <RefreshCw
+                      size={16}
+                      className="animate-spin"
+                    />
+                    Loading Travel Plan...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} />
+                    View Travel Plan
+                  </>
+                )}
               </button>
 
             </div>
