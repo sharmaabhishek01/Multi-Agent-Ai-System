@@ -82,7 +82,7 @@ function TripOverview({ tripDetails }) {
   ];
 
   return (
-    <section className="mb-8 overflow-hidden rounded-2xl border border-green-100 bg-white shadow-sm">
+    <section className="overflow-hidden rounded-2xl border border-green-100 bg-white shadow-sm">
       {/* Header */}
       <div className="border-b border-green-100 bg-gradient-to-r from-green-50 to-white px-5 py-5 sm:px-7">
         <div className="flex items-center gap-2">

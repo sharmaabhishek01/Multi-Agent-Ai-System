@@ -1,4 +1,3 @@
-
 import {
   Plane,
   MapPin,
@@ -8,327 +7,270 @@ import {
   Hash,
 } from "lucide-react";
 
-function FlightResults({ flightResult, loading = false }) {
+import SectionHeader from "./SectionHeader";
 
-  // 1. Loading state
-  if (loading) {
+const ERROR_KEYWORDS = [
+  "temporarily unavailable",
+  "invalid aviationstack",
+  "invalid api key",
+  "request limit reached",
+  "unable to connect",
+  "timed out",
+  "subscription does not allow",
+  "api key is missing",
+];
+
+function getValue(text, label) {
+  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  const match = text.match(new RegExp(`^${escapedLabel}:\\s*(.*)$`, "im"));
+
+  return match && match[1].trim() ? match[1].trim() : "Not available";
+}
+
+function formatDateTime(value) {
+  if (value === "Not available") return value;
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function getStatusStyle(status) {
+  const s = status.toLowerCase();
+
+  if (s.includes("cancel")) return "border-red-200 bg-red-50 text-red-700";
+
+  if (s.includes("delay") || s.includes("divert") || s.includes("incident")) {
+    return "border-amber-200 bg-amber-50 text-amber-700";
+  }
+
+  if (s.includes("active") || s.includes("landed")) {
+    return "border-green-200 bg-green-50 text-green-700";
+  }
+
+  if (s.includes("schedul")) return "border-blue-200 bg-blue-50 text-blue-700";
+
+  return "border-slate-200 bg-slate-50 text-slate-600";
+}
+
+function StateCard({ tone, icon: Icon, title, children, footnote }) {
+  const tones = {
+    neutral: {
+      box: "border-slate-200 bg-white",
+      icon: "bg-slate-100 text-slate-500",
+      title: "text-slate-800",
+      text: "text-slate-500",
+      foot: "text-slate-400",
+    },
+    error: {
+      box: "border-red-200 bg-red-50",
+      icon: "bg-red-100 text-red-600",
+      title: "text-red-800",
+      text: "text-red-700",
+      foot: "text-red-600",
+    },
+    warning: {
+      box: "border-amber-200 bg-amber-50",
+      icon: "bg-amber-100 text-amber-700",
+      title: "text-amber-900",
+      text: "text-amber-800",
+      foot: "text-amber-700",
+    },
+  }[tone];
+
+  return (
+    <section className={`rounded-2xl border p-6 shadow-sm ${tones.box}`}>
+      <div className="flex items-start gap-4">
+        <div className={`shrink-0 rounded-xl p-3 ${tones.icon}`}>
+          <Icon size={22} />
+        </div>
+
+        <div className="min-w-0">
+          <h2 className={`text-lg font-bold ${tones.title}`}>{title}</h2>
+
+          <p className={`mt-2 break-words text-sm leading-6 ${tones.text}`}>
+            {children}
+          </p>
+
+          {footnote && (
+            <p className={`mt-3 text-xs ${tones.foot}`}>{footnote}</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FlightResults({ flightResult }) {
+  // Empty / invalid response
+  if (typeof flightResult !== "string" || !flightResult.trim()) {
     return (
-      <section className="mt-10">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-xl bg-green-100 p-3 text-green-700">
-            <Plane size={23} />
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Searching Flights
-            </h2>
-            <p className="text-sm text-slate-500">
-              Finding available flight information...
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          {[1, 2, 3].map((item) => (
-            <div
-              key={item}
-              className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
-            >
-              <div className="mb-6 flex items-center gap-3">
-                <div className="h-12 w-12 rounded-xl bg-slate-200" />
-
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-32 rounded bg-slate-200" />
-                  <div className="h-3 w-20 rounded bg-slate-100" />
-                </div>
-
-                <div className="h-6 w-20 rounded-full bg-slate-200" />
-              </div>
-
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <div className="space-y-3">
-                  <div className="h-3 w-20 rounded bg-slate-100" />
-                  <div className="h-4 w-32 rounded bg-slate-200" />
-                  <div className="h-3 w-24 rounded bg-slate-100" />
-                </div>
-
-                <ArrowRight className="text-slate-300" size={22} />
-
-                <div className="space-y-3">
-                  <div className="h-3 w-20 rounded bg-slate-100" />
-                  <div className="h-4 w-32 rounded bg-slate-200" />
-                  <div className="h-3 w-24 rounded bg-slate-100" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <StateCard tone="neutral" icon={Plane} title="Flight Information">
+        No flight information was returned for this travel request. You can
+        still continue planning your trip.
+      </StateCard>
     );
   }
 
-  // 2. Empty response state
-  if (!flightResult || !flightResult.trim()) {
-    return (
-      <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex items-start gap-4">
-          <div className="rounded-xl bg-slate-100 p-3 text-slate-500">
-            <Plane size={23} />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-slate-800">
-              Flight Information
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-500">
-              No flight information was returned for this travel request.
-              You can still continue planning your trip.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  // 3. Extract individual flight records
-  const flightSections = flightResult
-    .split(/(?=Flight\s+\d+\s*\n)/i)
-    .filter((section) => /^Flight\s+\d+/i.test(section.trim()));
-
-  const getValue = (text, label) => {
-    const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-    const match = text.match(
-      new RegExp(`^${escapedLabel}:\\s*(.*)$`, "im")
-    );
-
-    return match && match[1].trim()
-      ? match[1].trim()
-      : "Not available";
-  };
-
-  const flights = flightSections.map((section) => ({
-    airline: getValue(section, "Airline"),
-    flightNumber: getValue(section, "Flight Number"),
-    departureAirport: getValue(section, "Departure Airport"),
-    departureIata: getValue(section, "Departure IATA"),
-    arrivalAirport: getValue(section, "Arrival Airport"),
-    arrivalIata: getValue(section, "Arrival IATA"),
-    departureTime: getValue(section, "Departure Time"),
-    arrivalTime: getValue(section, "Arrival Time"),
-    status: getValue(section, "Status"),
-  }));
-
-  // 4. API error state
-  const errorKeywords = [
-    "temporarily unavailable",
-    "invalid aviationstack",
-    "invalid api key",
-    "request limit reached",
-    "unable to connect",
-    "timed out",
-    "subscription does not allow",
-    "api key is missing",
-  ];
-
-  const isApiError = errorKeywords.some((keyword) =>
+  // API error
+  const isApiError = ERROR_KEYWORDS.some((keyword) =>
     flightResult.toLowerCase().includes(keyword)
   );
 
   if (isApiError) {
     return (
-      <section className="mt-10 rounded-2xl border border-red-200 bg-red-50 p-6">
-        <div className="flex items-start gap-4">
-          <div className="rounded-xl bg-red-100 p-3 text-red-600">
-            <AlertTriangle size={23} />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-red-800">
-              Flight Search Unavailable
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-red-700">
-              {flightResult}
-            </p>
-
-            <p className="mt-3 text-xs text-red-600">
-              You can still use your travel itinerary and other trip details.
-            </p>
-          </div>
-        </div>
-      </section>
+      <StateCard
+        tone="error"
+        icon={AlertTriangle}
+        title="Flight Search Unavailable"
+        footnote="You can still use your travel itinerary and other trip details."
+      >
+        {flightResult}
+      </StateCard>
     );
   }
 
-  // 5. No matching flight records
+  // Extract individual flight records
+  const flights = flightResult
+    .split(/(?=Flight\s+\d+\s*\n)/i)
+    .filter((section) => /^Flight\s+\d+/i.test(section.trim()))
+    .map((section) => ({
+      airline: getValue(section, "Airline"),
+      flightNumber: getValue(section, "Flight Number"),
+      departureAirport: getValue(section, "Departure Airport"),
+      departureIata: getValue(section, "Departure IATA"),
+      arrivalAirport: getValue(section, "Arrival Airport"),
+      arrivalIata: getValue(section, "Arrival IATA"),
+      departureTime: getValue(section, "Departure Time"),
+      arrivalTime: getValue(section, "Arrival Time"),
+      status: getValue(section, "Status"),
+    }));
+
   if (flights.length === 0) {
     return (
-      <section className="mt-10 rounded-2xl border border-amber-200 bg-amber-50 p-6">
-        <div className="flex items-start gap-4">
-          <div className="rounded-xl bg-amber-100 p-3 text-amber-700">
-            <Plane size={23} />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-amber-900">
-              No Flight Records Found
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-amber-800">
-              {flightResult}
-            </p>
-
-            <p className="mt-3 text-xs text-amber-700">
-              Try another route or check flight information closer to your
-              travel date.
-            </p>
-          </div>
-        </div>
-      </section>
+      <StateCard
+        tone="warning"
+        icon={Plane}
+        title="No Flight Records Found"
+        footnote="Try another route or check flight information closer to your travel date."
+      >
+        {flightResult}
+      </StateCard>
     );
   }
 
-  // 6. Format date and time
-  const formatDateTime = (value) => {
-    if (value === "Not available") return value;
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) return value;
-
-    return date.toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
-
-  // 7. Successful flight results
   return (
-    <section className="mt-10">
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-green-100 p-3 text-green-700">
-            <Plane size={23} />
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Flight Search Results
-            </h2>
-
-            <p className="text-sm text-slate-500">
-              {flights.length} flight records returned
-            </p>
-          </div>
-        </div>
-
-        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
-          Live Flight Records
-        </span>
-      </div>
+    <section>
+      <SectionHeader
+        icon={Plane}
+        title="Flight Search Results"
+        subtitle={`${flights.length} flight ${
+          flights.length === 1 ? "record" : "records"
+        } returned`}
+        badge="Live Flight Records"
+      />
 
       <div className="space-y-4">
-
         {flights.map((flight, index) => (
-          <div
+          <article
             key={`${flight.flightNumber}-${index}`}
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-green-300 hover:shadow-md"
           >
-
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            {/* Airline + status */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-green-50 p-3 text-green-700">
-                  <Plane size={21} />
+                  <Plane size={20} />
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-slate-800">
+                  <h3 className="font-semibold text-slate-900">
                     {flight.airline}
                   </h3>
 
-                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                     <Hash size={12} />
                     {flight.flightNumber}
                   </p>
                 </div>
               </div>
 
-              <span className="rounded-full border border-green-100 bg-green-50 px-3 py-1 text-xs font-medium capitalize text-green-700">
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${getStatusStyle(
+                  flight.status
+                )}`}
+              >
                 {flight.status}
               </span>
             </div>
 
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-
+            {/* Route */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
               <div className="min-w-0">
-                <p className="mb-2 text-xs font-medium text-slate-400">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Departure
                 </p>
 
                 <div className="flex items-start gap-2">
-                  <MapPin size={17} className="mt-1 shrink-0 text-green-600" />
+                  <MapPin size={17} className="mt-0.5 shrink-0 text-green-600" />
 
                   <div className="min-w-0">
                     <p className="break-words text-sm font-semibold text-slate-800">
                       {flight.departureAirport}
                     </p>
 
-                    <p className="mt-1 text-xs font-bold text-green-700">
+                    <p className="mt-0.5 text-xs font-bold tracking-wide text-green-700">
                       {flight.departureIata}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-start gap-2">
-                  <Clock size={16} className="mt-0.5 shrink-0 text-slate-400" />
-
-                  <p className="text-xs text-slate-600">
-                    {formatDateTime(flight.departureTime)}
-                  </p>
-                </div>
+                <p className="mt-3 flex items-center gap-2 text-xs text-slate-600">
+                  <Clock size={15} className="shrink-0 text-slate-400" />
+                  {formatDateTime(flight.departureTime)}
+                </p>
               </div>
 
-              <ArrowRight size={23} className="text-green-500" />
+              <div className="flex h-full items-center pt-6">
+                <ArrowRight size={22} className="text-green-500" />
+              </div>
 
               <div className="min-w-0">
-                <p className="mb-2 text-xs font-medium text-slate-400">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Arrival
                 </p>
 
                 <div className="flex items-start gap-2">
-                  <MapPin size={17} className="mt-1 shrink-0 text-green-600" />
+                  <MapPin size={17} className="mt-0.5 shrink-0 text-green-600" />
 
                   <div className="min-w-0">
                     <p className="break-words text-sm font-semibold text-slate-800">
                       {flight.arrivalAirport}
                     </p>
 
-                    <p className="mt-1 text-xs font-bold text-green-700">
+                    <p className="mt-0.5 text-xs font-bold tracking-wide text-green-700">
                       {flight.arrivalIata}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-start gap-2">
-                  <Clock size={16} className="mt-0.5 shrink-0 text-slate-400" />
-
-                  <p className="text-xs text-slate-600">
-                    {formatDateTime(flight.arrivalTime)}
-                  </p>
-                </div>
+                <p className="mt-3 flex items-center gap-2 text-xs text-slate-600">
+                  <Clock size={15} className="shrink-0 text-slate-400" />
+                  {formatDateTime(flight.arrivalTime)}
+                </p>
               </div>
-
             </div>
-          </div>
+          </article>
         ))}
-
       </div>
 
-      <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
         <AlertTriangle size={19} className="mt-0.5 shrink-0 text-amber-600" />
 
         <p>
@@ -337,7 +279,6 @@ function FlightResults({ flightResult, loading = false }) {
           booking.
         </p>
       </div>
-
     </section>
   );
 }

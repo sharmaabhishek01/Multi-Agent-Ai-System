@@ -1,115 +1,225 @@
-
 import { useMemo } from "react";
 import {
   CalendarDays,
   MapPin,
-  Sparkles,
   Clock,
-  LoaderCircle,
+  Sunrise,
+  Sun,
+  Moon,
+  BedDouble,
+  Car,
+  Wallet,
+  Lightbulb,
+  Utensils,
   AlertCircle,
+  Info,
 } from "lucide-react";
 
-function formatLine(line) {
-  const cleaned = line
-    .replace(/^[-*]\s+/, "")
-    .replace(/^\d+[.)]\s+/, "")
-    .trim();
+import SectionHeader from "./SectionHeader";
+import MarkdownContent from "./MarkdownContent";
 
-  const parts = cleaned.split(/(\*\*.*?\*\*)/g);
+const DAY_PATTERN = /^(day\s*\d+|\d{1,2}\s+[a-z]{3,9}|arrival|departure)/i;
+const EMPTY_CELL = /^(|-|–|—|n\/a|none)$/i;
 
-  return parts.map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={index} className="font-semibold text-slate-800">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
+/* ---------- parsing helpers ---------- */
 
-    return part;
-  });
+const isTableLine = (line) => line.trim().startsWith("|");
+
+function splitCells(line) {
+  let text = line.trim();
+
+  if (text.startsWith("|")) text = text.slice(1);
+  if (text.endsWith("|")) text = text.slice(0, -1);
+
+  return text.split("|").map((cell) => cell.trim());
 }
 
-function Itinerary({ itinerary, loading = false }) {
-  const sections = useMemo(() => {
-    if (!itinerary || typeof itinerary !== "string") return [];
+const isSeparatorRow = (cells) =>
+  cells.length > 0 &&
+  cells.every((cell) => /^:?-+:?$/.test(cell.replace(/\s/g, "")));
 
-    const lines = itinerary.split("\n");
-    const result = [];
+const cleanLabel = (text = "") =>
+  text
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/\*\*/g, "")
+    .replace(/^#+\s*/, "")
+    .trim();
 
-    let currentSection = {
-      title: "Travel Overview",
-      content: [],
-    };
+const cleanCell = (text = "") => text.replace(/<br\s*\/?>/gi, "\n\n").trim();
 
-    lines.forEach((line) => {
-      const trimmed = line.trim();
+/*
+  Splits the itinerary into text blocks and table blocks.
+  A table whose first column looks like "Day 1", "22 Dec" etc. is
+  rendered as day cards; any other table becomes a clean data table.
+*/
+function parseItinerary(itinerary) {
+  if (!itinerary || typeof itinerary !== "string") return [];
 
-      if (!trimmed) return;
+  const lines = itinerary.split("\n");
+  const blocks = [];
 
-      const isDayHeading =
-        /^(#{1,6}\s*)?(day\s+\d+|day\s+\d+\s*[-:|])/i.test(trimmed);
+  let buffer = [];
+  let dayCounter = 0;
+  let i = 0;
 
-      if (isDayHeading) {
-        if (currentSection.content.length > 0) {
-          result.push(currentSection);
-        }
+  const flushText = () => {
+    const content = buffer.join("\n").trim();
 
-        currentSection = {
-          title: trimmed
-            .replace(/^#{1,6}\s*/, "")
-            .replace(/\*\*/g, ""),
-          content: [],
-        };
-      } else {
-        currentSection.content.push(trimmed);
-      }
-    });
+    if (content) blocks.push({ type: "text", content });
 
-    if (currentSection.content.length > 0) {
-      result.push(currentSection);
+    buffer = [];
+  };
+
+  while (i < lines.length) {
+    if (!isTableLine(lines[i])) {
+      buffer.push(lines[i]);
+      i += 1;
+      continue;
     }
 
-    return result;
-  }, [itinerary]);
+    const tableLines = [];
 
-  // Loading State
-  if (loading) {
-    return (
-      <section className="mt-10">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-xl bg-green-50 p-3 text-green-700">
-            <CalendarDays size={23} />
-          </div>
+    while (i < lines.length && isTableLine(lines[i])) {
+      tableLines.push(lines[i]);
+      i += 1;
+    }
 
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800">
-              Your Travel Itinerary
-            </h2>
-            <p className="text-sm text-slate-500">
-              Creating your day-by-day travel schedule...
-            </p>
-          </div>
-        </div>
+    const rows = tableLines.map(splitCells);
 
-        <div className="space-y-5">
-          {[1, 2, 3].map((item) => (
-            <div
-              key={item}
-              className="animate-pulse rounded-2xl border border-slate-200 bg-white p-6"
-            >
-              <div className="mb-5 h-6 w-40 rounded bg-slate-200" />
-              <div className="space-y-3">
-                <div className="h-4 w-full rounded bg-slate-100" />
-                <div className="h-4 w-5/6 rounded bg-slate-100" />
-                <div className="h-4 w-4/6 rounded bg-slate-100" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    );
+    if (rows.length > 2 && isSeparatorRow(rows[1])) {
+      flushText();
+
+      const headers = rows[0];
+      const body = rows.slice(2);
+
+      const dayRows = body.filter((row) =>
+        DAY_PATTERN.test(cleanLabel(row[0]))
+      ).length;
+
+      const isDayTable = dayRows >= Math.ceil(body.length / 2);
+
+      blocks.push({
+        type: isDayTable ? "days" : "table",
+        headers,
+        rows: body,
+        startIndex: dayCounter,
+      });
+
+      if (isDayTable) dayCounter += body.length;
+    } else {
+      // Not a valid table, let Markdown handle it as plain text.
+      buffer.push(...tableLines);
+    }
   }
+
+  flushText();
+
+  return blocks;
+}
+
+function getColumnIcon(header = "") {
+  const h = header.toLowerCase();
+
+  if (/morning|sunrise/.test(h)) return Sunrise;
+  if (/afternoon/.test(h)) return Sun;
+  if (/evening|night/.test(h)) return Moon;
+  if (/breakfast|lunch|dinner|food|meal|dining/.test(h)) return Utensils;
+  if (/stay|hotel|accommodation/.test(h)) return BedDouble;
+  if (/transport|commute|travel/.test(h)) return Car;
+  if (/cost|budget|price|expense/.test(h)) return Wallet;
+  if (/note|tip/.test(h)) return Lightbulb;
+  if (/time|duration/.test(h)) return Clock;
+
+  return MapPin;
+}
+
+/* ---------- UI pieces ---------- */
+
+function DayCard({ index, label, items }) {
+  return (
+    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
+      <header className="flex items-center gap-3 border-b border-green-100 bg-gradient-to-r from-green-50 to-white px-5 py-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-600 text-sm font-bold text-white shadow-sm">
+          {index + 1}
+        </span>
+
+        <h3 className="min-w-0 break-words text-base font-semibold text-slate-900 sm:text-lg">
+          {label}
+        </h3>
+      </header>
+
+      {items.length > 0 && (
+        <div
+          className={`grid gap-4 p-5 ${
+            items.length === 1 ? "" : "sm:grid-cols-2"
+          }`}
+        >
+          {items.map(({ header, content }, itemIndex) => {
+            const Icon = getColumnIcon(header);
+
+            return (
+              <div
+                key={`${header}-${itemIndex}`}
+                className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/60 p-4"
+              >
+                <div className="mb-2 flex items-center gap-2 text-green-700">
+                  <Icon size={16} className="shrink-0" />
+
+                  <h4 className="text-xs font-semibold uppercase tracking-wider">
+                    {header || "Details"}
+                  </h4>
+                </div>
+
+                <MarkdownContent>{content}</MarkdownContent>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function DataTable({ headers, rows }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <thead className="bg-slate-50">
+          <tr>
+            {headers.map((header, index) => (
+              <th
+                key={`${header}-${index}`}
+                className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500"
+              >
+                {cleanLabel(header)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="hover:bg-slate-50/60">
+              {headers.map((_, cellIndex) => (
+                <td
+                  key={cellIndex}
+                  className="min-w-32 px-4 py-3 align-top text-slate-600"
+                >
+                  <MarkdownContent>{cleanCell(row[cellIndex])}</MarkdownContent>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ---------- component ---------- */
+
+function Itinerary({ itinerary }) {
+  const blocks = useMemo(() => parseItinerary(itinerary), [itinerary]);
 
   if (!itinerary || typeof itinerary !== "string" || !itinerary.trim()) {
     return null;
@@ -117,101 +227,91 @@ function Itinerary({ itinerary, loading = false }) {
 
   if (/^(error|failed|unable to generate)/i.test(itinerary.trim())) {
     return (
-      <section className="mt-10 rounded-xl border border-red-200 bg-red-50 p-5">
-        <div className="flex items-center gap-3">
-          <AlertCircle className="h-5 w-5 text-red-600" />
-          <p className="text-sm text-red-700">{itinerary}</p>
+      <section className="rounded-2xl border border-red-200 bg-red-50 p-5">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+
+          <p className="break-words text-sm leading-6 text-red-700">
+            {itinerary}
+          </p>
         </div>
       </section>
     );
   }
 
-  if (sections.length === 0) return null;
+  if (blocks.length === 0) return null;
+
+  const totalDays = blocks
+    .filter((block) => block.type === "days")
+    .reduce((sum, block) => sum + block.rows.length, 0);
 
   return (
-    <section className="mt-10">
-      {/* Header */}
-      <div className="mb-6 flex items-center gap-3">
-        <div className="rounded-xl bg-green-50 p-3 text-green-700">
-          <CalendarDays size={23} />
-        </div>
+    <section>
+      <SectionHeader
+        icon={CalendarDays}
+        title="Your Travel Itinerary"
+        subtitle="Your personalized day-by-day travel schedule"
+        badge={
+          totalDays > 0
+            ? `${totalDays} ${totalDays === 1 ? "day" : "days"}`
+            : undefined
+        }
+      />
 
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800">
-            Your Travel Itinerary
-          </h2>
-          <p className="text-sm text-slate-500">
-            Explore your personalized day-by-day travel schedule.
-          </p>
-        </div>
-      </div>
-
-      {/* Timeline */}
       <div className="space-y-5">
-        {sections.map((section, index) => (
-          <div
-            key={index}
-            className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md md:p-6"
-          >
-            <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-700">
-                {index === 0 ? (
-                  <Sparkles size={20} />
-                ) : (
-                  <CalendarDays size={20} />
-                )}
-              </div>
+        {blocks.map((block, blockIndex) => {
+          if (block.type === "days") {
+            return (
+              <div key={blockIndex} className="space-y-5">
+                {block.rows.map((row, rowIndex) => {
+                  const items = block.headers
+                    .slice(1)
+                    .map((header, headerIndex) => ({
+                      header: cleanLabel(header),
+                      content: cleanCell(row[headerIndex + 1]),
+                    }))
+                    .filter(({ content }) => !EMPTY_CELL.test(content));
 
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-green-700">
-                  {index === 0 ? "Overview" : `Travel Schedule ${index}`}
-                </p>
-
-                <h3 className="text-lg font-semibold text-slate-800">
-                  {section.title}
-                </h3>
-              </div>
-            </div>
-
-            <div className="space-y-4 pl-2">
-              {section.content.map((line, lineIndex) => {
-                const hasTime =
-                  /\b(\d{1,2}(:\d{2})?\s*(AM|PM)|morning|afternoon|evening|night)\b/i.test(
-                    line
+                  return (
+                    <DayCard
+                      key={rowIndex}
+                      index={block.startIndex + rowIndex}
+                      label={cleanLabel(row[0]) || `Day ${rowIndex + 1}`}
+                      items={items}
+                    />
                   );
+                })}
+              </div>
+            );
+          }
 
-                return (
-                  <div
-                    key={lineIndex}
-                    className="flex items-start gap-3"
-                  >
-                    <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-500">
-                      {hasTime ? (
-                        <Clock size={15} />
-                      ) : (
-                        <MapPin size={15} />
-                      )}
-                    </div>
+          if (block.type === "table") {
+            return (
+              <DataTable
+                key={blockIndex}
+                headers={block.headers}
+                rows={block.rows}
+              />
+            );
+          }
 
-                    <p className="break-words text-sm leading-7 text-slate-600">
-                      {formatLine(line)}
-                    </p>
-                  </div>
-                );
-              })}
+          return (
+            <div
+              key={blockIndex}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6"
+            >
+              <MarkdownContent>{block.content}</MarkdownContent>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Disclaimer */}
       <div className="mt-5 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-        <MapPin size={18} className="mt-0.5 shrink-0" />
+        <Info size={18} className="mt-0.5 shrink-0" />
 
         <p>
-          This itinerary is AI-generated. Verify travel timings,
-          attractions, transportation, and booking requirements
-          before your journey.
+          This itinerary is AI-generated. Verify travel timings, attractions,
+          transportation and booking requirements before your journey.
         </p>
       </div>
     </section>

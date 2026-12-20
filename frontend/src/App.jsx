@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -14,15 +13,9 @@ import {
 } from "lucide-react";
 
 import TravelForm from "./components/TravelForm";
-import TripOverview from "./components/TripOverview";
-import FlightResults from "./components/FlightResults";
-import TrainResults from "./components/TrainResults";
-import HotelResults from "./components/HotelResults";
-import Itinerary from "./components/Itinerary";
+import TravelResults from "./components/TravelResults";
 import TripHistory from "./components/TripHistory";
-import AIResponse from "./components/AIResponse";
 import Loading from "./components/Loading";
-import TravelMap from "./components/TravelMap";
 
 import { planTravel } from "./services/api";
 
@@ -67,6 +60,13 @@ const getErrorMessage = (err) => {
 const NAV_ITEMS = [
   { id: "plan", label: "Plan a Trip", icon: MapPin },
   { id: "history", label: "Trip History", icon: Clock },
+];
+
+const HERO_FEATURES = [
+  { label: "Flights", icon: Plane },
+  { label: "Trains", icon: Train },
+  { label: "Hotels", icon: BedDouble },
+  { label: "Itineraries", icon: MapPin },
 ];
 
 /* ---------- component ---------- */
@@ -354,12 +354,7 @@ function App() {
                   </p>
 
                   <ul className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-                    {[
-                      { label: "Flights", icon: Plane },
-                      { label: "Trains", icon: Train },
-                      { label: "Hotels", icon: BedDouble },
-                      { label: "Itineraries", icon: MapPin },
-                    ].map(({ label, icon: Icon }) => (
+                    {HERO_FEATURES.map(({ label, icon: Icon }) => (
                       <li
                         key={label}
                         className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm sm:text-sm"
@@ -380,7 +375,7 @@ function App() {
                 />
               )}
 
-              {/* Loading */}
+              {/* Full-page loading screen */}
               {loading && <Loading />}
 
               {/* Error */}
@@ -394,60 +389,12 @@ function App() {
               )}
 
               {/* Results */}
-              {tripDetails && (loading || travelResult) && (
-                <div className="mt-8 min-w-0 space-y-6 sm:space-y-8">
-
-                  {/* Flight Results */}
-                  <div className="min-w-0 max-w-full overflow-x-auto">
-                    <FlightResults
-                      flightResult={travelResult?.flight_result}
-                      loading={loading}
-                    />
-                  </div>
-
-                  {/* Remaining Travel Results */}
-                  {travelResult && !loading && (
-                    <>
-                      {/* Trip Overview */}
-                      <TripOverview tripDetails={tripDetails} />
-
-                      {/* Travel Map */}
-                      <div className="min-w-0 max-w-full overflow-hidden rounded-2xl">
-                        <TravelMap
-                          destination={tripDetails?.destination}
-                          itinerary={travelResult.itinerary}
-                        />
-                      </div>
-
-                      {/* Train Results */}
-                      <div className="min-w-0 max-w-full overflow-x-auto">
-                        <TrainResults
-                          trainResult={travelResult?.train_result}
-                        />
-                      </div>
-
-                      {/* Hotel Results */}
-                      <div className="min-w-0 max-w-full overflow-x-auto">
-                        <HotelResults
-                          hotelResult={travelResult?.hotel_result}
-                          loading={loading}
-                        />
-                      </div>
-
-                      {/* Itinerary */}
-                      <Itinerary
-                        itinerary={travelResult?.itinerary}
-                        loading={loading}
-                      />
-
-                      {/* AI Response */}
-                      <AIResponse
-                        answer={travelResult?.answer}
-                        loading={loading}
-                      />
-                    </>
-                  )}
-                </div>
+              {!loading && travelResult && (
+                <TravelResults
+                  tripDetails={tripDetails}
+                  travelResult={travelResult}
+                  onNewTrip={handleNewTrip}
+                />
               )}
             </section>
           )}

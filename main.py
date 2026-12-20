@@ -24,10 +24,7 @@ from langchain_groq import ChatGroq
 
 from tools.tavily_tool import tavily_search
 from tools.flight_tool import search_flights
-from tools.train_tool import (
-    resolve_station_code,
-    search_trains_between_stations,
-)
+from tools.train_tool import search_trains_between_cities
 
 
 load_dotenv()
@@ -403,138 +400,20 @@ RULES:
             }
 
         # ----------------------------------------------------
-        # D. Dynamically resolve source and destination
-        # ----------------------------------------------------
-
-        log.info(
-            "DYNAMIC STATION RESOLUTION STARTED: %s -> %s",
-            from_city,
-            to_city,
-        )
-
-        from_resolution = resolve_station_code(from_city)
-        to_resolution = resolve_station_code(to_city)
-
-        log.info("SOURCE RESOLUTION: %s", from_resolution)
-        log.info("DESTINATION RESOLUTION: %s", to_resolution)
-
-        # ----------------------------------------------------
-        # E. Validate source station resolution
-        # ----------------------------------------------------
-
-        if not isinstance(from_resolution, dict):
-            raise ValueError("Invalid source station resolution response.")
-
-        if not from_resolution.get("success"):
-            return {
-                "train_result": {
-                    "success": False,
-                    "message": (
-                        from_resolution.get("message")
-                        or f"Could not resolve a railway station for "
-                           f"source city: {from_city}. "
-                           "Please provide a more specific station name."
-                    ),
-                    "suggestions": from_resolution.get("suggestions", []),
-                    "trains": [],
-                    "total_trains": 0,
-                }
-            }
-
-        from_station = str(
-            from_resolution.get("station_code") or ""
-        ).strip().upper()
-
-        from_station_name = (
-            from_resolution.get("station_name") or from_city
-        )
-
-        # ----------------------------------------------------
-        # F. Validate destination station resolution
-        # ----------------------------------------------------
-
-        if not isinstance(to_resolution, dict):
-            raise ValueError(
-                "Invalid destination station resolution response."
-            )
-
-        if not to_resolution.get("success"):
-            return {
-                "train_result": {
-                    "success": False,
-                    "message": (
-                        to_resolution.get("message")
-                        or f"Could not resolve a railway station for "
-                           f"destination city: {to_city}. "
-                           "Please provide a more specific station name."
-                    ),
-                    "suggestions": to_resolution.get("suggestions", []),
-                    "trains": [],
-                    "total_trains": 0,
-                }
-            }
-
-        to_station = str(
-            to_resolution.get("station_code") or ""
-        ).strip().upper()
-
-        to_station_name = (
-            to_resolution.get("station_name") or to_city
-        )
-
-        # ----------------------------------------------------
-        # G. Validate resolved station codes
-        # ----------------------------------------------------
-
-        if not from_station or not STATION_CODE_PATTERN.fullmatch(
-            from_station
-        ):
-            raise ValueError("Invalid source station code.")
-
-        if not to_station or not STATION_CODE_PATTERN.fullmatch(
-            to_station
-        ):
-            raise ValueError("Invalid destination station code.")
-
-        if from_station == to_station:
-            return {
-                "train_result": {
-                    "success": False,
-                    "message": (
-                        "Source and destination resolve to the same "
-                        "railway station. Please check your route."
-                    ),
-                    "trains": [],
-                    "total_trains": 0,
-                }
-            }
-
-        log.info(
-            "RESOLVED TRAIN ROUTE: %s (%s) -> %s (%s)",
-            from_city,
-            from_station,
-            to_city,
-            to_station,
-        )
-
-        # ----------------------------------------------------
-        # H. Search trains using RailCore
+        # D. Search trains across every plausible station of each city
         # ----------------------------------------------------
 
         log.info(
             "TRAIN SEARCH STARTED: %s -> %s, Date: %s",
-            from_station,
-            to_station,
+            from_city,
+            to_city,
             journey_date,
         )
 
-        train_data = search_trains_between_stations(
-            from_station=from_station,
-            to_station=to_station,
+        train_data = search_trains_between_cities(
+            from_city=from_city,
+            to_city=to_city,
             journey_date=journey_date,
-
-            # Use the resolved station name for destination validation.
-            expected_to_name=to_station_name,
         )
 
         if not isinstance(train_data, dict):
@@ -543,22 +422,17 @@ RULES:
             )
 
         # ----------------------------------------------------
-        # I. Attach requested and resolved route information
+        # E. Attach requested route information
         # ----------------------------------------------------
 
         train_data["requested_from_city"] = from_city
         train_data["requested_to_city"] = to_city
 
-        train_data["requested_from_station"] = from_station
-        train_data["requested_to_station"] = to_station
-
-        train_data["resolved_from_station_name"] = from_station_name
-        train_data["resolved_to_station_name"] = to_station_name
-
         log.info(
-            "TRAIN SEARCH COMPLETED: success=%s, total_trains=%s",
+            "TRAIN SEARCH COMPLETED: success=%s, total_trains=%s, attempts=%s",
             train_data.get("success"),
             train_data.get("total_trains", 0),
+            train_data.get("attempts"),
         )
 
         return {
