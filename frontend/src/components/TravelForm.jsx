@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   MapPin,
@@ -8,8 +7,53 @@ import {
   Plane,
   Sparkles,
   ArrowRight,
+  ArrowLeftRight,
   AlertCircle,
+  Minus,
+  Plus,
+  Check,
 } from "lucide-react";
+
+/* ---------- constants ---------- */
+
+const INITIAL_FORM = {
+  destination: "",
+  departureCity: "",
+  startDate: "",
+  endDate: "",
+  travelers: "1",
+  budget: "",
+  preferences: "",
+};
+
+const MIN_TRAVELERS = 1;
+const MAX_TRAVELERS = 10;
+const PREFERENCES_LIMIT = 1000;
+
+const BUDGET_PRESETS = ["₹25,000", "₹50,000", "₹1,00,000", "₹2,00,000"];
+
+const PREFERENCE_TAGS = [
+  "Beach hotels",
+  "Adventure activities",
+  "Vegetarian food",
+  "Sightseeing",
+  "Nightlife",
+  "Family friendly",
+  "Budget stays",
+  "Luxury stays",
+];
+
+/*
+ * Compact 40px fields. text-base (16px) keeps iOS Safari from zooming when a
+ * field is focused; min-w-0 stops date inputs overflowing narrow screens.
+ */
+const baseInput =
+  "block h-10 w-full min-w-0 max-w-full rounded-lg border bg-white px-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-600 focus:ring-4 focus:ring-green-600/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
+
+const chipBase =
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-green-600/20 disabled:cursor-not-allowed disabled:opacity-50";
+
+/* ---------- helpers ---------- */
 
 function getLocalDate() {
   const date = new Date();
@@ -20,35 +64,92 @@ function getLocalDate() {
   return `${year}-${month}-${day}`;
 }
 
+// Whole days between two YYYY-MM-DD strings (timezone safe)
+function daysBetween(start, end) {
+  if (!start || !end) return null;
+  const [sy, sm, sd] = start.split("-").map(Number);
+  const [ey, em, ed] = end.split("-").map(Number);
+  const diff = Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd);
+  if (Number.isNaN(diff) || diff < 0) return null;
+  return Math.round(diff / 86400000);
+}
+
+function splitPreferences(text) {
+  return text
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/* ---------- small building blocks ---------- */
+
+function Field({ id, label, required, children }) {
+  return (
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
+        className="mb-1 block text-xs font-medium text-slate-600"
+      >
+        {label}
+        {required && (
+          <span className="ml-0.5 text-red-500" aria-hidden="true">
+            *
+          </span>
+        )}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function IconInput({ icon: Icon, invalid, className = "", ...props }) {
+  return (
+    <div className="relative">
+      {Icon && (
+        <Icon
+          size={16}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+        />
+      )}
+      <input
+        aria-invalid={invalid ? "true" : undefined}
+        className={`${baseInput} ${Icon ? "pl-9" : ""} ${
+          invalid ? "border-red-400" : "border-slate-300"
+        } ${className}`}
+        {...props}
+      />
+    </div>
+  );
+}
+
+/* ---------- main component ---------- */
+
 function TravelForm({ onSubmit, loading }) {
-  const [formData, setFormData] = useState({
-    destination: "",
-    departureCity: "",
-    startDate: "",
-    endDate: "",
-    travelers: "1",
-    budget: "",
-    preferences: "",
-  });
-
+  const [formData, setFormData] = useState(INITIAL_FORM);
   const [error, setError] = useState("");
+  const [invalidFields, setInvalidFields] = useState([]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const today = getLocalDate();
 
+  const clearError = () => {
     setError("");
+    setInvalidFields([]);
+  };
+
+  const fail = (message, fields = []) => {
+    setError(message);
+    setInvalidFields(fields);
+  };
+
+  const setField = (name, value) => {
+    clearError();
 
     setFormData((prev) => {
-      const updated = {
-        ...prev,
-        [name]: value,
-      };
+      const updated = { ...prev, [name]: value };
 
-      if (
-        name === "startDate" &&
-        updated.endDate &&
-        updated.endDate < value
-      ) {
+      // If the departure date moves past the return date, clear the return date
+      if (name === "startDate" && updated.endDate && updated.endDate < value) {
         updated.endDate = "";
       }
 
@@ -56,9 +157,48 @@ function TravelForm({ onSubmit, loading }) {
     });
   };
 
+  const handleChange = (e) => setField(e.target.name, e.target.value);
+
+  const swapCities = () => {
+    clearError();
+    setFormData((prev) => ({
+      ...prev,
+      destination: prev.departureCity,
+      departureCity: prev.destination,
+    }));
+  };
+
+  const changeTravelers = (delta) => {
+    const next = Math.min(
+      MAX_TRAVELERS,
+      Math.max(MIN_TRAVELERS, Number(formData.travelers) + delta)
+    );
+    setField("travelers", String(next));
+  };
+
+  const togglePreference = (tag) => {
+    const items = splitPreferences(formData.preferences);
+    const exists = items.some((i) => i.toLowerCase() === tag.toLowerCase());
+
+    const nextItems = exists
+      ? items.filter((i) => i.toLowerCase() !== tag.toLowerCase())
+      : [...items, tag];
+
+    setField("preferences", nextItems.join(", ").slice(0, PREFERENCES_LIMIT));
+  };
+
+  const hasPreference = (tag) =>
+    splitPreferences(formData.preferences).some(
+      (i) => i.toLowerCase() === tag.toLowerCase()
+    );
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    setError("");
+
+    // Guard against double submits
+    if (loading) return;
+
+    clearError();
 
     const {
       destination,
@@ -71,27 +211,51 @@ function TravelForm({ onSubmit, loading }) {
     } = formData;
 
     if (!destination.trim() || !departureCity.trim()) {
-      setError("Please enter both your destination and departure city.");
+      fail(
+        "Please enter both your destination and departure city.",
+        [
+          !departureCity.trim() && "departureCity",
+          !destination.trim() && "destination",
+        ].filter(Boolean)
+      );
+      return;
+    }
+
+    if (
+      destination.trim().toLowerCase() === departureCity.trim().toLowerCase()
+    ) {
+      fail("Destination and departure city cannot be the same.", [
+        "destination",
+        "departureCity",
+      ]);
       return;
     }
 
     if (!startDate || !endDate) {
-      setError("Please select both departure and return dates.");
+      fail(
+        "Please select both departure and return dates.",
+        [!startDate && "startDate", !endDate && "endDate"].filter(Boolean)
+      );
       return;
     }
 
     if (startDate < getLocalDate()) {
-      setError("Departure date cannot be in the past.");
+      fail("Departure date cannot be in the past.", ["startDate"]);
       return;
     }
 
     if (endDate < startDate) {
-      setError("Return date cannot be earlier than departure date.");
+      fail("Return date cannot be earlier than departure date.", ["endDate"]);
       return;
     }
 
     if (!budget.trim()) {
-      setError("Please enter your total travel budget.");
+      fail("Please enter your total travel budget.", ["budget"]);
+      return;
+    }
+
+    if (!/\d/.test(budget)) {
+      fail("Please enter your budget as a number, e.g. ₹50,000.", ["budget"]);
       return;
     }
 
@@ -111,231 +275,321 @@ Include estimated costs and practical travel recommendations.
     onSubmit(userQuery, { ...formData });
   };
 
-  const inputClass =
-    "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:bg-white focus:ring-4 focus:ring-green-500/10 disabled:cursor-not-allowed disabled:opacity-60";
+  /* derived display values */
+  const isInvalid = (name) => invalidFields.includes(name);
+  const travelerCount = Number(formData.travelers);
+  const nights = daysBetween(formData.startDate, formData.endDate);
+  const tripLength =
+    nights === null
+      ? null
+      : nights === 0
+      ? "Day trip"
+      : `${nights} ${nights === 1 ? "night" : "nights"}`;
 
-  const labelClass = "text-sm font-medium text-slate-700";
+  const summaryParts = [
+    formData.departureCity.trim() && formData.destination.trim()
+      ? `${formData.departureCity.trim()} to ${formData.destination.trim()}`
+      : null,
+    tripLength,
+    `${travelerCount} ${travelerCount === 1 ? "traveler" : "travelers"}`,
+    formData.budget.trim() || null,
+  ].filter(Boolean);
 
-  const iconClass = "mr-1 inline text-green-600";
+  const stepperButton =
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-green-50 hover:text-green-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-green-600/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-200/50 sm:p-6 md:p-8"
+      noValidate
+      className="w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-md shadow-slate-200/60"
     >
       {/* Header */}
-      <div className="mb-7">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-green-100 p-2.5">
-            <Sparkles className="text-green-700" size={20} />
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="shrink-0 rounded-lg bg-green-600 p-1.5 text-white">
+            <Sparkles size={16} />
           </div>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Plan your next adventure
+          <h3 className="truncate text-base font-semibold text-slate-900">
+            Trip details
           </h3>
         </div>
 
-        <p className="mt-3 text-sm leading-6 text-slate-500">
-          Tell us where you want to go. Your AI travel assistant
-          will help organize your journey.
+        <p className="hidden shrink-0 text-xs text-slate-500 sm:block">
+          <span className="text-red-500">*</span> Required
         </p>
       </div>
 
-      {/* Destination and Departure City */}
-      <div className="mb-5 grid gap-5 md:grid-cols-2">
-        <div>
-          <label htmlFor="destination" className={labelClass}>
-            <MapPin size={15} className={iconClass} />
-            Destination
-          </label>
+      {/* Body */}
+      <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
+        {/* Row 1: route */}
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <Field id="departureCity" label="From" required>
+            <IconInput
+              icon={Plane}
+              id="departureCity"
+              type="text"
+              name="departureCity"
+              value={formData.departureCity}
+              onChange={handleChange}
+              placeholder="e.g. Delhi, India"
+              maxLength={100}
+              autoComplete="off"
+              invalid={isInvalid("departureCity")}
+              disabled={loading}
+            />
+          </Field>
 
-          <input
-            id="destination"
-            type="text"
-            name="destination"
-            value={formData.destination}
-            onChange={handleChange}
-            placeholder="e.g. Goa, India"
-            className={inputClass}
-            maxLength={100}
-            autoComplete="off"
-            required
+          <button
+            type="button"
+            onClick={swapCities}
             disabled={loading}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="departureCity" className={labelClass}>
-            <Plane size={15} className={iconClass} />
-            Departure City
-          </label>
-
-          <input
-            id="departureCity"
-            type="text"
-            name="departureCity"
-            value={formData.departureCity}
-            onChange={handleChange}
-            placeholder="e.g. Delhi, India"
-            className={inputClass}
-            maxLength={100}
-            autoComplete="off"
-            required
-            disabled={loading}
-          />
-        </div>
-      </div>
-
-      {/* Travel Dates */}
-      <div className="mb-5 grid gap-5 md:grid-cols-2">
-        <div>
-          <label htmlFor="startDate" className={labelClass}>
-            <CalendarDays size={15} className={iconClass} />
-            Departure Date
-          </label>
-
-          <input
-            id="startDate"
-            type="date"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            min={getLocalDate()}
-            className={inputClass}
-            required
-            disabled={loading}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="endDate" className={labelClass}>
-            <CalendarDays size={15} className={iconClass} />
-            Return Date
-          </label>
-
-          <input
-            id="endDate"
-            type="date"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            min={formData.startDate || getLocalDate()}
-            className={inputClass}
-            required
-            disabled={loading}
-          />
-        </div>
-      </div>
-
-      {/* Travelers and Budget */}
-      <div className="mb-5 grid gap-5 md:grid-cols-2">
-        <div>
-          <label htmlFor="travelers" className={labelClass}>
-            <Users size={15} className={iconClass} />
-            Number of Travelers
-          </label>
-
-          <select
-            id="travelers"
-            name="travelers"
-            value={formData.travelers}
-            onChange={handleChange}
-            className={inputClass}
-            disabled={loading}
+            aria-label="Swap departure city and destination"
+            title="Swap cities"
+            className="mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 transition hover:border-green-600 hover:text-green-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-green-600/20 disabled:cursor-not-allowed disabled:opacity-50 sm:mb-1"
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((number) => (
-              <option key={number} value={number}>
-                {number} {number === 1 ? "Traveler" : "Travelers"}
-              </option>
-            ))}
-          </select>
+            <ArrowLeftRight size={14} className="rotate-90 sm:rotate-0" />
+          </button>
+
+          <Field id="destination" label="To" required>
+            <IconInput
+              icon={MapPin}
+              id="destination"
+              type="text"
+              name="destination"
+              value={formData.destination}
+              onChange={handleChange}
+              placeholder="e.g. Goa, India"
+              maxLength={100}
+              autoComplete="off"
+              invalid={isInvalid("destination")}
+              disabled={loading}
+            />
+          </Field>
         </div>
 
-        <div>
-          <label htmlFor="budget" className={labelClass}>
-            <Wallet size={15} className={iconClass} />
-            Total Budget
-          </label>
+        {/* Row 2: dates, travelers, budget */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field id="startDate" label="Departure date" required>
+            <IconInput
+              id="startDate"
+              type="date"
+              name="startDate"
+              value={formData.startDate}
+              onChange={handleChange}
+              min={today}
+              invalid={isInvalid("startDate")}
+              disabled={loading}
+            />
+          </Field>
 
-          <input
-            id="budget"
-            type="text"
-            name="budget"
-            value={formData.budget}
+          <Field id="endDate" label="Return date" required>
+            <IconInput
+              id="endDate"
+              type="date"
+              name="endDate"
+              value={formData.endDate}
+              onChange={handleChange}
+              min={formData.startDate || today}
+              invalid={isInvalid("endDate")}
+              disabled={loading}
+            />
+          </Field>
+
+          <Field id="travelers" label="Travelers">
+            <div
+              role="group"
+              aria-label="Number of travelers"
+              className="flex h-10 items-center justify-between rounded-lg border border-slate-300 bg-white px-1"
+            >
+              <button
+                type="button"
+                onClick={() => changeTravelers(-1)}
+                disabled={loading || travelerCount <= MIN_TRAVELERS}
+                aria-label="Decrease travelers"
+                className={stepperButton}
+              >
+                <Minus size={16} />
+              </button>
+
+              <div
+                id="travelers"
+                aria-live="polite"
+                className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-900"
+              >
+                <Users size={16} className="shrink-0 text-slate-400" />
+                <span className="truncate">{travelerCount}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => changeTravelers(1)}
+                disabled={loading || travelerCount >= MAX_TRAVELERS}
+                aria-label="Increase travelers"
+                className={stepperButton}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+          </Field>
+
+          <Field id="budget" label="Total budget" required>
+            <IconInput
+              icon={Wallet}
+              id="budget"
+              type="text"
+              inputMode="text"
+              name="budget"
+              value={formData.budget}
+              onChange={handleChange}
+              placeholder="e.g. ₹50,000"
+              maxLength={50}
+              autoComplete="off"
+              invalid={isInvalid("budget")}
+              disabled={loading}
+            />
+          </Field>
+        </div>
+
+        {/* Row 3: quick budget chips and trip length */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Budget shortcuts"
+          >
+            <span className="mr-1 text-xs text-slate-500">Quick budget</span>
+            {BUDGET_PRESETS.map((preset) => {
+              const active = formData.budget.trim() === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setField("budget", preset)}
+                  aria-pressed={active}
+                  className={`${chipBase} ${
+                    active
+                      ? "border-green-600 bg-green-600 text-white"
+                      : "border-slate-300 bg-white text-slate-600 hover:border-green-600 hover:text-green-700"
+                  }`}
+                >
+                  {preset}
+                </button>
+              );
+            })}
+          </div>
+
+          {tripLength && (
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800">
+              <CalendarDays size={13} aria-hidden="true" />
+              {tripLength}
+            </p>
+          )}
+        </div>
+
+        {/* Row 4: preferences */}
+        <div className="border-t border-slate-100 pt-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label
+              htmlFor="preferences"
+              className="text-xs font-medium text-slate-600"
+            >
+              Preferences
+              <span className="ml-1.5 font-normal text-slate-400">
+                (optional)
+              </span>
+            </label>
+            <span className="text-xs text-slate-400">
+              {formData.preferences.length}/{PREFERENCES_LIMIT}
+            </span>
+          </div>
+
+          <div
+            className="mb-2 flex flex-wrap gap-1.5"
+            aria-label="Preference shortcuts"
+          >
+            {PREFERENCE_TAGS.map((tag) => {
+              const active = hasPreference(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => togglePreference(tag)}
+                  aria-pressed={active}
+                  className={`${chipBase} ${
+                    active
+                      ? "border-green-600 bg-green-50 text-green-800"
+                      : "border-slate-300 bg-white text-slate-600 hover:border-green-600 hover:text-green-700"
+                  }`}
+                >
+                  {active && <Check size={12} aria-hidden="true" />}
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+
+          <textarea
+            id="preferences"
+            name="preferences"
+            value={formData.preferences}
             onChange={handleChange}
-            placeholder="e.g. ₹50,000"
-            className={inputClass}
-            maxLength={50}
-            required
+            rows={2}
+            placeholder="Anything else we should know? e.g. near the beach, avoid early flights"
+            maxLength={PREFERENCES_LIMIT}
             disabled={loading}
+            className="block min-h-[4.5rem] w-full min-w-0 max-w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-green-600 focus:ring-4 focus:ring-green-600/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
           />
-
-          <p className="mt-2 text-xs text-slate-500">
-            Enter your approximate total budget for all travelers.
-          </p>
         </div>
+
+        {/* ADD MORE SECTIONS HERE (e.g. flight class, hotel rating, meal plan).
+            Keep each one as a new row inside this "space-y-4" body. */}
       </div>
 
-      {/* Additional Preferences */}
-      <div className="mb-7">
-        <label htmlFor="preferences" className={labelClass}>
-          Additional Preferences
-          <span className="ml-2 font-normal text-slate-400">
-            (Optional)
-          </span>
-        </label>
-
-        <textarea
-          id="preferences"
-          name="preferences"
-          value={formData.preferences}
-          onChange={handleChange}
-          rows={4}
-          placeholder="e.g. Beach hotels, adventure activities, vegetarian food, sightseeing..."
-          className={`${inputClass} resize-none`}
-          maxLength={1000}
-          disabled={loading}
-        />
-
-        <p className="mt-2 text-right text-xs text-slate-400">
-          {formData.preferences.length}/1000
-        </p>
-      </div>
-
-      {/* Validation Error */}
-      {error && (
-        <div
-          role="alert"
-          className="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
-          <p>{error}</p>
-        </div>
-      )}
-
-      {/* Submit Button */}
-      <button
-        type="submit"
-        disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-green-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading ? (
-          <>
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-            Planning your trip...
-          </>
-        ) : (
-          <>
-            <Sparkles size={18} />
-            Generate Travel Plan
-            <ArrowRight size={18} />
-          </>
+      {/* Footer */}
+      <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-6">
+        {error && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2 break-words rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            <p className="min-w-0">{error}</p>
+          </div>
         )}
-      </button>
 
-      <p className="mt-4 text-center text-xs text-slate-400">
-        Your travel plan is AI-generated. Verify travel details before booking.
-      </p>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm leading-5 text-slate-500">
+              <span className="font-medium text-slate-700">Your trip:</span>{" "}
+              {summaryParts.join(", ")}
+            </p>
+            <p className="mt-0.5 text-xs leading-4 text-slate-400">
+              AI-generated plan. Verify travel details before booking.
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-green-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-green-600/30 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
+          >
+            {loading ? (
+              <>
+                <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>Planning your trip...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={16} className="shrink-0" />
+                <span>Generate travel plan</span>
+                <ArrowRight size={16} className="shrink-0" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Search,
   Plane,
+  X,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
@@ -37,6 +38,13 @@ function TripHistory({ onBack }) {
 
   const [deletingId, setDeletingId] = useState(null);
   const [deletingAll, setDeletingAll] = useState(false);
+
+  // Custom confirmation modal state.
+  const [confirmModal, setConfirmModal] = useState({
+    open: false,
+    type: null,
+    tripId: null,
+  });
 
   // Fetch all saved trips.
   const fetchTrips = async (isRefresh = false) => {
@@ -110,63 +118,76 @@ function TripHistory({ onBack }) {
     }
   };
 
-  // Delete one trip.
-  const handleDeleteTrip = async (tripId) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this travel plan?"
-    );
+  // Open confirmation modal.
+  const askDeleteConfirmation = (type, tripId = null) => {
+    setConfirmModal({
+      open: true,
+      type,
+      tripId,
+    });
+  };
 
-    if (!confirmed) return;
+  // Close confirmation modal.
+  const closeConfirmModal = () => {
+    if (deletingId || deletingAll) return;
+
+    setConfirmModal({
+      open: false,
+      type: null,
+      tripId: null,
+    });
+  };
+
+  // Confirm and execute deletion.
+  const handleConfirmDelete = async () => {
+    const { type, tripId } = confirmModal;
 
     try {
-      setDeletingId(tripId);
       setError("");
 
-      await deleteTrip(tripId);
+      if (type === "single") {
+        setDeletingId(tripId);
 
-      setTrips((previousTrips) =>
-        previousTrips.filter((trip) => trip.id !== tripId)
-      );
+        await deleteTrip(tripId);
 
-      if (selectedTrip?.id === tripId) {
+        setTrips((previousTrips) =>
+          previousTrips.filter((trip) => trip.id !== tripId)
+        );
+
+        if (selectedTrip?.id === tripId) {
+          setSelectedTrip(null);
+        }
+      }
+
+      if (type === "all") {
+        setDeletingAll(true);
+
+        await deleteAllTrips();
+
+        setTrips([]);
         setSelectedTrip(null);
       }
+
+      setConfirmModal({
+        open: false,
+        type: null,
+        tripId: null,
+      });
     } catch (err) {
       console.error("Delete trip error:", err);
 
       setError(
         err.response?.data?.detail ||
-        "Unable to delete this trip."
+        "Unable to delete your travel history."
       );
+
+      setConfirmModal({
+        open: false,
+        type: null,
+        tripId: null,
+      });
     } finally {
       setDeletingId(null);
-    }
-  };
-
-  // Delete all trips.
-  const handleDeleteAll = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete ALL your travel history? This action cannot be undone."
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setDeletingAll(true);
-      setError("");
-
-      await deleteAllTrips();
-
-      setTrips([]);
-      setSelectedTrip(null);
-    } catch (err) {
-      console.error("Delete all trips error:", err);
-
-      setError(
-        err.response?.data?.detail ||
-        "Unable to clear your trip history."
-      );
-    } finally {
       setDeletingAll(false);
     }
   };
@@ -184,6 +205,8 @@ function TripHistory({ onBack }) {
     return parsedDate.toLocaleString();
   };
 
+  const isDeleting = deletingId !== null || deletingAll;
+
   // ==========================================
   // SELECTED TRIP DETAILS
   // ==========================================
@@ -192,88 +215,96 @@ function TripHistory({ onBack }) {
     const result = selectedTrip.result || {};
 
     return (
-      <section className="mx-auto max-w-5xl px-5 py-10 md:px-8">
+      <>
+        <section className="mx-auto max-w-5xl px-5 py-10 md:px-8">
 
-        <button
-          onClick={() => setSelectedTrip(null)}
-          className="mb-6 flex items-center gap-2 text-sm font-medium text-green-700 transition hover:text-green-800"
-        >
-          <ArrowLeft size={18} />
-          Back to Trip History
-        </button>
-
-        <div className="mb-5 flex justify-end">
           <button
-            onClick={() => handleDeleteTrip(selectedTrip.id)}
-            disabled={deletingId === selectedTrip.id}
-            className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+            onClick={() => setSelectedTrip(null)}
+            className="mb-6 flex items-center gap-2 text-sm font-medium text-green-700 transition hover:text-green-800"
           >
-            <Trash2 size={16} />
-
-            {deletingId === selectedTrip.id
-              ? "Deleting..."
-              : "Delete Trip"}
+            <ArrowLeft size={18} />
+            Back to Trip History
           </button>
-        </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-
-          <div className="mb-5 flex items-center gap-3">
-            <div className="rounded-xl bg-green-50 p-3">
-              <Plane className="text-green-700" size={24} />
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800">
-                Saved Travel Plan
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-500">
-                {formatDate(selectedTrip.created_at)}
-              </p>
-            </div>
-          </div>
-
-          <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-            {selectedTrip.query}
-          </p>
-
-          <div
-            className="
-              prose prose-slate max-w-none
-              prose-headings:text-slate-800
-              prose-p:text-slate-600
-              prose-li:text-slate-600
-              prose-strong:text-slate-800
-              prose-a:text-green-700
-              prose-a:no-underline
-              hover:prose-a:underline
-              prose-th:text-slate-800
-              prose-td:text-slate-600
-              prose-td:border-slate-200
-              prose-th:border-slate-200
-            "
-          >
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                a: ({ ...props }) => (
-                  <a
-                    {...props}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                ),
-              }}
+          <div className="mb-5 flex justify-end">
+            <button
+              onClick={() =>
+                askDeleteConfirmation("single", selectedTrip.id)
+              }
+              disabled={deletingId === selectedTrip.id}
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
             >
-              {typeof result.answer === "string"
-                ? result.answer
-                : "No saved answer available."}
-            </ReactMarkdown>
+              <Trash2 size={16} />
+              Delete Trip
+            </button>
           </div>
 
-        </div>
-      </section>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+
+            <div className="mb-5 flex items-center gap-3">
+              <div className="rounded-xl bg-green-50 p-3">
+                <Plane className="text-green-700" size={24} />
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-bold text-slate-800">
+                  Saved Travel Plan
+                </h2>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  {formatDate(selectedTrip.created_at)}
+                </p>
+              </div>
+            </div>
+
+            <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+              {selectedTrip.query}
+            </p>
+
+            <div
+              className="
+                prose prose-slate max-w-none
+                prose-headings:text-slate-800
+                prose-p:text-slate-600
+                prose-li:text-slate-600
+                prose-strong:text-slate-800
+                prose-a:text-green-700
+                prose-a:no-underline
+                hover:prose-a:underline
+                prose-th:text-slate-800
+                prose-td:text-slate-600
+                prose-td:border-slate-200
+                prose-th:border-slate-200
+              "
+            >
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  a: ({ ...props }) => (
+                    <a
+                      {...props}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    />
+                  ),
+                }}
+              >
+                {typeof result.answer === "string"
+                  ? result.answer
+                  : "No saved answer available."}
+              </ReactMarkdown>
+            </div>
+
+          </div>
+        </section>
+
+        {confirmModal.open && <ConfirmationModal
+          type={confirmModal.type}
+          loading={isDeleting}
+          onCancel={closeConfirmModal}
+          onConfirm={handleConfirmDelete}
+        />}
+      </>
     );
   }
 
@@ -282,211 +313,323 @@ function TripHistory({ onBack }) {
   // ==========================================
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-10 md:px-8">
+    <>
+      <section className="mx-auto max-w-5xl px-5 py-10 md:px-8">
 
-      {/* Header */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        {/* Header */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
 
-        <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Clock className="text-green-700" size={22} />
+          <div>
+            <div className="mb-2 flex items-center gap-2">
+              <Clock className="text-green-700" size={22} />
 
-            <h2 className="text-2xl font-bold text-slate-800">
-              Trip History
-            </h2>
+              <h2 className="text-2xl font-bold text-slate-800">
+                Trip History
+              </h2>
+            </div>
+
+            <p className="text-sm text-slate-500">
+              View and manage your previously generated travel plans.
+            </p>
+
+            <p className="mt-2 text-sm font-medium text-green-700">
+              {trips.length} {trips.length === 1 ? "Trip" : "Trips"} Saved
+            </p>
           </div>
 
-          <p className="text-sm text-slate-500">
-            View and manage your previously generated travel plans.
-          </p>
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2">
 
-          <p className="mt-2 text-sm font-medium text-green-700">
-            {trips.length} {trips.length === 1 ? "Trip" : "Trips"} Saved
-          </p>
+            <button
+              onClick={() => fetchTrips(true)}
+              disabled={loading || refreshing || deletingAll}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw
+                size={16}
+                className={refreshing ? "animate-spin" : ""}
+              />
+              Refresh
+            </button>
+
+            {trips.length > 0 && (
+              <button
+                onClick={() => askDeleteConfirmation("all")}
+                disabled={deletingAll || loading}
+                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+              >
+                <Trash2 size={16} />
+                Clear All
+              </button>
+            )}
+
+          </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex flex-wrap gap-2">
+        {/* Error */}
+        {error && (
+          <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertTriangle size={18} />
+            {error}
+          </div>
+        )}
 
-          <button
-            onClick={() => fetchTrips(true)}
-            disabled={loading || refreshing || deletingAll}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-          >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "animate-spin" : ""}
+        {/* Search */}
+        {!loading && trips.length > 0 && (
+          <div className="relative mb-6">
+
+            <Search
+              size={19}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
             />
 
-            Refresh
-          </button>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search trips by destination or query..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-2 focus:ring-green-100"
+            />
 
-          {trips.length > 0 && (
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && (
+          <div className="py-16 text-center text-slate-500">
+            <RefreshCw
+              className="mx-auto mb-4 animate-spin text-green-600"
+              size={28}
+            />
+            Loading your trips...
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && trips.length === 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+
+            <MapPin
+              className="mx-auto mb-4 text-slate-400"
+              size={35}
+            />
+
+            <h3 className="text-lg font-semibold text-slate-800">
+              No trips found
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Generate your first travel plan to see it here.
+            </p>
+
             <button
-              onClick={handleDeleteAll}
-              disabled={deletingAll || loading}
-              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+              onClick={onBack}
+              className="mt-5 rounded-xl bg-green-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-green-700"
             >
-              <Trash2 size={16} />
-
-              {deletingAll ? "Clearing..." : "Clear All"}
+              Plan a Trip
             </button>
-          )}
 
-        </div>
-      </div>
+          </div>
+        )}
 
-      {/* Error */}
-      {error && (
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <AlertTriangle size={18} />
-          {error}
-        </div>
-      )}
+        {/* No Search Results */}
+        {!loading && trips.length > 0 && filteredTrips.length === 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
 
-      {/* Search */}
-      {!loading && trips.length > 0 && (
-        <div className="relative mb-6">
+            <Search
+              className="mx-auto mb-4 text-slate-400"
+              size={32}
+            />
 
-          <Search
-            size={19}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-          />
+            <h3 className="font-semibold text-slate-800">
+              No matching trips
+            </h3>
 
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search trips by destination or query..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-green-500 focus:ring-2 focus:ring-green-100"
-          />
+            <p className="mt-2 text-sm text-slate-500">
+              Try searching with a different destination.
+            </p>
 
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* Loading */}
-      {loading && (
-        <div className="py-16 text-center text-slate-500">
-          <RefreshCw
-            className="mx-auto mb-4 animate-spin text-green-600"
-            size={28}
-          />
+        {/* Trip Cards */}
+        {!loading && filteredTrips.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">
 
-          Loading your trips...
-        </div>
-      )}
+            {filteredTrips.map((trip) => (
+              <div
+                key={trip.id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-green-200 hover:shadow-md"
+              >
 
-      {/* Empty State */}
-      {!loading && trips.length === 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+                <div className="mb-4 flex items-center justify-between">
 
-          <MapPin
-            className="mx-auto mb-4 text-slate-400"
-            size={35}
-          />
+                  <span className="rounded-lg bg-green-50 p-3 text-green-700">
+                    <MapPin size={20} />
+                  </span>
 
-          <h3 className="text-lg font-semibold text-slate-800">
-            No trips found
-          </h3>
+                  <button
+                    onClick={() =>
+                      askDeleteConfirmation("single", trip.id)
+                    }
+                    disabled={deletingId === trip.id || deletingAll}
+                    title="Delete trip"
+                    className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  >
+                    <Trash2 size={18} />
+                  </button>
 
-          <p className="mt-2 text-sm text-slate-500">
-            Generate your first travel plan to see it here.
-          </p>
+                </div>
 
-          <button
-            onClick={onBack}
-            className="mt-5 rounded-xl bg-green-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-green-700"
-          >
-            Plan a Trip
-          </button>
+                <h3 className="mb-3 line-clamp-2 font-semibold text-slate-800">
+                  {trip.query || "Travel Plan"}
+                </h3>
 
-        </div>
-      )}
-
-      {/* No Search Results */}
-      {!loading && trips.length > 0 && filteredTrips.length === 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-
-          <Search
-            className="mx-auto mb-4 text-slate-400"
-            size={32}
-          />
-
-          <h3 className="font-semibold text-slate-800">
-            No matching trips
-          </h3>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Try searching with a different destination.
-          </p>
-
-        </div>
-      )}
-
-      {/* Trip Cards */}
-      {!loading && filteredTrips.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-
-          {filteredTrips.map((trip) => (
-            <div
-              key={trip.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-green-200 hover:shadow-md"
-            >
-
-              <div className="mb-4 flex items-center justify-between">
-
-                <span className="rounded-lg bg-green-50 p-3 text-green-700">
-                  <MapPin size={20} />
-                </span>
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <CalendarDays size={14} />
+                  {formatDate(trip.created_at)}
+                </div>
 
                 <button
-                  onClick={() => handleDeleteTrip(trip.id)}
-                  disabled={deletingId === trip.id || deletingAll}
-                  title="Delete trip"
-                  className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  onClick={() => handleViewTrip(trip.id)}
+                  disabled={viewingTripId !== null}
+                  className="mt-5 flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:text-green-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Trash2 size={18} />
+                  {viewingTripId === trip.id ? (
+                    <>
+                      <RefreshCw
+                        size={16}
+                        className="animate-spin"
+                      />
+                      Loading Travel Plan...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={16} />
+                      View Travel Plan
+                    </>
+                  )}
                 </button>
 
               </div>
+            ))}
 
-              <h3 className="mb-3 line-clamp-2 font-semibold text-slate-800">
-                {trip.query || "Travel Plan"}
+          </div>
+        )}
+
+      </section>
+
+      {/* Confirmation Modal */}
+      {confirmModal.open && (
+        <ConfirmationModal
+          type={confirmModal.type}
+          loading={isDeleting}
+          onCancel={closeConfirmModal}
+          onConfirm={handleConfirmDelete}
+        />
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// CUSTOM CONFIRMATION MODAL
+// ==========================================
+
+function ConfirmationModal({
+  type,
+  loading,
+  onCancel,
+  onConfirm,
+}) {
+  const isDeleteAll = type === "all";
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !loading) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-modal-title"
+        className="w-full max-w-md animate-in zoom-in-95 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl duration-200"
+      >
+        <div className="mb-5 flex items-start justify-between">
+
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-red-50 p-3 text-red-600">
+              <AlertTriangle size={24} />
+            </div>
+
+            <div>
+              <h3
+                id="delete-modal-title"
+                className="text-lg font-bold text-slate-800"
+              >
+                {isDeleteAll
+                  ? "Clear all trip history?"
+                  : "Delete this trip?"}
               </h3>
 
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <CalendarDays size={14} />
-                {formatDate(trip.created_at)}
-              </div>
-
-              <button
-                onClick={() => handleViewTrip(trip.id)}
-                disabled={viewingTripId !== null}
-                className="mt-5 flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:text-green-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {viewingTripId === trip.id ? (
-                  <>
-                    <RefreshCw
-                      size={16}
-                      className="animate-spin"
-                    />
-                    Loading Travel Plan...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={16} />
-                    View Travel Plan
-                  </>
-                )}
-              </button>
-
+              <p className="mt-1 text-xs text-slate-500">
+                Confirmation required
+              </p>
             </div>
-          ))}
+          </div>
+
+          <button
+            onClick={onCancel}
+            disabled={loading}
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            aria-label="Close confirmation"
+          >
+            <X size={19} />
+          </button>
 
         </div>
-      )}
 
-    </section>
+        <p className="mb-6 text-sm leading-6 text-slate-600">
+          {isDeleteAll
+            ? "Are you sure you want to delete all your saved travel plans? This action cannot be undone."
+            : "Are you sure you want to delete this saved travel plan? This action cannot be undone."}
+        </p>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+
+          <button
+            onClick={onCancel}
+            disabled={loading}
+            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={onConfirm}
+            disabled={loading}
+            className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <RefreshCw size={16} className="animate-spin" />
+                Deleting...
+              </>
+            ) : (
+              <>
+                <Trash2 size={16} />
+                {isDeleteAll ? "Yes, Clear All" : "Yes, Delete"}
+              </>
+            )}
+          </button>
+
+        </div>
+      </div>
+    </div>
   );
 }
 
