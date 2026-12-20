@@ -3,6 +3,7 @@ import hashlib
 import logging
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from main import run_travel_agent, init_agent, close_agent
+from tools.train_tool import search_trains_between_stations
 
 
 log = logging.getLogger("uvicorn.error")
@@ -26,11 +28,8 @@ log = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Initialize the trips database.
-    # If initialization fails, stop application startup.
     db.init_db()
 
-    # Initialize LangGraph PostgreSQL connection pool.
     init_agent()
 
     log.info("AI Travel Planner backend initialized")
@@ -82,7 +81,7 @@ THREAD_ID_PATTERN = re.compile(
 
 
 # ============================================================
-# 5. REQUEST MODEL
+# 5. REQUEST MODELS
 # ============================================================
 
 class TravelRequest(BaseModel):
@@ -96,6 +95,23 @@ class TravelRequest(BaseModel):
         min_length=1,
         max_length=128,
         pattern=r"^[A-Za-z0-9_.:-]+$"
+    )
+
+
+class TrainSearchRequest(BaseModel):
+
+    from_station: str = Field(
+        min_length=2,
+        max_length=10
+    )
+
+    to_station: str = Field(
+        min_length=2,
+        max_length=10
+    )
+
+    journey_date: str = Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$"
     )
 
 
@@ -128,13 +144,6 @@ def get_scoped_thread_id(
     client_id: str,
     thread_id: str
 ) -> str:
-    """
-    Generate a separate LangGraph checkpoint thread
-    for each client and requested conversation.
-
-    The original thread ID is never used directly
-    as the LangGraph checkpoint ID.
-    """
 
     combined_id = f"{client_id}:{thread_id}"
 
@@ -178,10 +187,8 @@ def plan_travel(
     x_client_id: Optional[str] = Header(default=None),
 ):
 
-    # Validate client ID.
     client_id = require_client_id(x_client_id)
 
-    # Validate user query.
     user_query = request.user_query.strip()
 
     if not user_query:
@@ -191,7 +198,6 @@ def plan_travel(
             detail="Please enter a travel query."
         )
 
-    # Validate thread ID.
     if not THREAD_ID_PATTERN.fullmatch(request.thread_id):
 
         raise HTTPException(
@@ -199,13 +205,11 @@ def plan_travel(
             detail="Invalid thread ID."
         )
 
-    # Generate a client-specific checkpoint thread ID.
     scoped_thread_id = get_scoped_thread_id(
         client_id,
         request.thread_id
     )
 
-    # Execute LangGraph travel planning.
     try:
 
         result = run_travel_agent(
@@ -225,7 +229,6 @@ def plan_travel(
             )
         )
 
-    # Save the generated travel plan.
     trip = None
 
     try:
@@ -239,8 +242,6 @@ def plan_travel(
 
     except Exception:
 
-        # Do not discard a successfully generated travel plan
-        # if trip storage fails.
         log.exception(
             "Travel plan generated but could not be saved"
         )
@@ -381,3 +382,75 @@ def delete_all_trips(
         "message": "All trips deleted successfully.",
         "deleted": count
     }
+
+
+# ============================================================
+# 15. TEST RAILCORE TRAIN SEARCH ENDPOINT
+# ============================================================
+
+@app.post("/test-trains")
+def test_trains(
+    request: TrainSearchRequest
+):
+
+    # Validate actual calendar date.
+    try:
+
+        datetime.strptime(
+            request.journey_date,
+            "%Y-%m-%d"
+        )
+
+    except ValueError:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid journey date."
+        )
+
+    # Validate station codes.
+    from_station = request.from_station.strip().upper()
+    to_station = request.to_station.strip().upper()
+
+    if from_station == to_station:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Source and destination stations cannot be the same."
+        )
+
+    try:
+
+        result = search_trains_between_stations(
+            from_station=from_station,
+            to_station=to_station,
+            journey_date=request.journey_date
+        )
+
+        if not result.get("success"):
+
+            raise HTTPException(
+                status_code=502,
+                detail=result.get(
+                    "message",
+                    "Train search failed."
+                )
+            )
+
+        return result
+
+    except HTTPException:
+
+        raise
+
+    except Exception:
+
+        log.exception("RailCore train search failed")
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Train search failed. "
+                "Please check backend logs."
+            )
+        )
