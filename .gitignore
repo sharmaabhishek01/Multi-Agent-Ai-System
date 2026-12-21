@@ -28,3 +28,6 @@ Thumbs.db
 # Python testing
 .pytest_cache/
 .coverage
+
+langgraph_env3/
+frontend/node_modules/
