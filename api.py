@@ -1,9 +1,10 @@
-
 import hashlib
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date
+from threading import Lock
 from typing import Optional
 from uuid import UUID
 
@@ -15,7 +16,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from main import run_travel_agent, init_agent, close_agent
-from tools.train_tool import search_trains_between_stations
 
 
 log = logging.getLogger("uvicorn.error")
@@ -58,8 +58,17 @@ app = FastAPI(
 # 3. CORS CONFIGURATION
 # ============================================================
 
+# Set FRONTEND_URL on Render, e.g. https://your-app.vercel.app
+# (separate several addresses with commas).
+FRONTEND_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_URL", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_credentials=True,
     allow_methods=["*"],
@@ -95,23 +104,6 @@ class TravelRequest(BaseModel):
         min_length=1,
         max_length=128,
         pattern=r"^[A-Za-z0-9_.:-]+$"
-    )
-
-
-class TrainSearchRequest(BaseModel):
-
-    from_station: str = Field(
-        min_length=2,
-        max_length=10
-    )
-
-    to_station: str = Field(
-        min_length=2,
-        max_length=10
-    )
-
-    journey_date: str = Field(
-        pattern=r"^\d{4}-\d{2}-\d{2}$"
     )
 
 
@@ -153,7 +145,34 @@ def get_scoped_thread_id(
 
 
 # ============================================================
-# 8. ERROR HANDLING
+# 8. DAILY USAGE LIMIT
+# ============================================================
+
+# Shared by all users. Resets if the server restarts.
+DAILY_LIMIT = int(os.getenv("DAILY_LIMIT", "50"))
+
+usage = {"day": date.today(), "count": 0}
+usage_lock = Lock()
+
+
+def check_daily_limit() -> None:
+
+    with usage_lock:
+
+        if usage["day"] != date.today():
+            usage.update(day=date.today(), count=0)
+
+        if usage["count"] >= DAILY_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="Daily limit reached. Try again tomorrow."
+            )
+
+        usage["count"] += 1
+
+
+# ============================================================
+# 9. ERROR HANDLING
 # ============================================================
 
 def storage_unavailable() -> HTTPException:
@@ -165,7 +184,7 @@ def storage_unavailable() -> HTTPException:
 
 
 # ============================================================
-# 9. HOME ENDPOINT
+# 10. HOME ENDPOINT
 # ============================================================
 
 @app.get("/")
@@ -178,7 +197,7 @@ def home():
 
 
 # ============================================================
-# 10. PLAN TRAVEL ENDPOINT
+# 11. PLAN TRAVEL ENDPOINT
 # ============================================================
 
 @app.post("/plan-travel")
@@ -209,6 +228,8 @@ def plan_travel(
         client_id,
         request.thread_id
     )
+
+    check_daily_limit()
 
     try:
 
@@ -254,7 +275,7 @@ def plan_travel(
 
 
 # ============================================================
-# 11. LIST TRIPS ENDPOINT
+# 12. LIST TRIPS ENDPOINT
 # ============================================================
 
 @app.get("/trips")
@@ -281,7 +302,7 @@ def list_trips(
 
 
 # ============================================================
-# 12. GET SINGLE TRIP ENDPOINT
+# 13. GET SINGLE TRIP ENDPOINT
 # ============================================================
 
 @app.get("/trips/{trip_id}")
@@ -319,7 +340,7 @@ def get_trip(
 
 
 # ============================================================
-# 13. DELETE SINGLE TRIP ENDPOINT
+# 14. DELETE SINGLE TRIP ENDPOINT
 # ============================================================
 
 @app.delete("/trips/{trip_id}")
@@ -357,7 +378,7 @@ def delete_trip(
 
 
 # ============================================================
-# 14. DELETE ALL TRIPS ENDPOINT
+# 15. DELETE ALL TRIPS ENDPOINT
 # ============================================================
 
 @app.delete("/trips")
@@ -382,75 +403,3 @@ def delete_all_trips(
         "message": "All trips deleted successfully.",
         "deleted": count
     }
-
-
-# ============================================================
-# 15. TEST RAILCORE TRAIN SEARCH ENDPOINT
-# ============================================================
-
-@app.post("/test-trains")
-def test_trains(
-    request: TrainSearchRequest
-):
-
-    # Validate actual calendar date.
-    try:
-
-        datetime.strptime(
-            request.journey_date,
-            "%Y-%m-%d"
-        )
-
-    except ValueError:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid journey date."
-        )
-
-    # Validate station codes.
-    from_station = request.from_station.strip().upper()
-    to_station = request.to_station.strip().upper()
-
-    if from_station == to_station:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Source and destination stations cannot be the same."
-        )
-
-    try:
-
-        result = search_trains_between_stations(
-            from_station=from_station,
-            to_station=to_station,
-            journey_date=request.journey_date
-        )
-
-        if not result.get("success"):
-
-            raise HTTPException(
-                status_code=502,
-                detail=result.get(
-                    "message",
-                    "Train search failed."
-                )
-            )
-
-        return result
-
-    except HTTPException:
-
-        raise
-
-    except Exception:
-
-        log.exception("RailCore train search failed")
-
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Train search failed. "
-                "Please check backend logs."
-            )
-        )
