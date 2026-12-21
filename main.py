@@ -1,4 +1,3 @@
-
 import json
 import logging
 import os
@@ -70,8 +69,9 @@ llm = ChatGroq(
 connection_pool = ConnectionPool(
     conninfo=DATABASE_URL,
     min_size=1,
-    max_size=int(os.getenv("DB_POOL_MAX_SIZE", "10")),
+    max_size=int(os.getenv("DB_POOL_MAX_SIZE", "5")),
     timeout=30,
+    check=ConnectionPool.check_connection,  # replaces dead connections
     kwargs={
         "autocommit": True,
         "prepare_threshold": 0,
@@ -453,6 +453,7 @@ RULES:
                 "total_trains": 0,
             }
         }
+
 
 # ============================================================
 # 8. HOTEL AGENT
