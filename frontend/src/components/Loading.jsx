@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plane, Sparkles } from "lucide-react";
+import { Plane, Train, BedDouble, Sparkles } from "lucide-react";
 
 const STEPS = [
   "Searching the best flights...",
@@ -9,14 +9,27 @@ const STEPS = [
   "Almost there, putting it all together...",
 ];
 
+/* Icons shown one after another in the centre circle */
+const ICONS = [Plane, Train, BedDouble];
+
 function Loading() {
   const [stepIndex, setStepIndex] = useState(0);
+  const [iconIndex, setIconIndex] = useState(0);
 
   /* Rotate the status message so the wait feels active */
   useEffect(() => {
     const timer = setInterval(() => {
       setStepIndex((i) => (i < STEPS.length - 1 ? i + 1 : i));
     }, 4000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  /* Switch between the flight, train and hotel icons */
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIconIndex((i) => (i + 1) % ICONS.length);
+    }, 1600);
 
     return () => clearInterval(timer);
   }, []);
@@ -43,7 +56,18 @@ function Loading() {
         <span className="absolute inset-0 animate-ping rounded-full bg-green-200 opacity-60" />
 
         <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-green-50 ring-8 ring-green-100">
-          <Plane className="h-10 w-10 animate-pulse text-green-700" />
+          {ICONS.map((Icon, index) => (
+            <div
+              key={index}
+              className={`absolute inset-0 flex items-center justify-center transition-all duration-500 ${
+                index === iconIndex
+                  ? "scale-100 opacity-100"
+                  : "scale-75 opacity-0"
+              }`}
+            >
+              <Icon className="h-10 w-10 text-green-700" />
+            </div>
+          ))}
         </div>
 
         <Sparkles className="absolute -right-4 -top-3 h-7 w-7 animate-pulse text-amber-500" />
