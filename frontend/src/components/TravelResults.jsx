@@ -1,4 +1,5 @@
-import { Plus } from "lucide-react";
+import { useState } from "react";
+import { FileDown, LoaderCircle, Plus } from "lucide-react";
 
 import TripOverview from "./TripOverview";
 import FlightResults from "./FlightResults";
@@ -17,7 +18,27 @@ function scrollToSection(id) {
 }
 
 function TravelResults({ tripDetails, travelResult, onNewTrip }) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
   if (!tripDetails || !travelResult) return null;
+
+  /* The PDF library is loaded only when the user clicks the button */
+  const handleDownload = async () => {
+    try {
+      setDownloading(true);
+      setDownloadError("");
+
+      const { downloadTripPdf } = await import("../utils/generateTripPdf");
+
+      downloadTripPdf({ tripDetails, travelResult });
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      setDownloadError("Could not create the PDF. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   /* Sections in reading order. A section with no content is skipped. */
   const sections = [
@@ -89,15 +110,40 @@ function TravelResults({ tripDetails, travelResult, onNewTrip }) {
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onNewTrip}
-          className="flex items-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition hover:bg-green-50"
-        >
-          <Plus size={17} />
-          Plan another trip
-        </button>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {downloading ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <FileDown size={17} />
+            )}
+            {downloading ? "Preparing PDF..." : "Download PDF"}
+          </button>
+
+          <button
+            type="button"
+            onClick={onNewTrip}
+            className="flex items-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition hover:bg-green-50"
+          >
+            <Plus size={17} />
+            Plan another trip
+          </button>
+        </div>
       </div>
+
+      {downloadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {downloadError}
+        </p>
+      )}
 
       {/* Quick navigation */}
       <nav

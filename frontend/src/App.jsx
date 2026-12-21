@@ -12,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 
+import logo from "./assets/logo.png";
+
 import TravelForm from "./components/TravelForm";
 import TravelResults from "./components/TravelResults";
 import TripHistory from "./components/TripHistory";
@@ -204,18 +206,18 @@ function App() {
           `}
         >
           {/* Logo */}
-          <div className="flex h-20 shrink-0 items-center justify-between border-b border-slate-100 p-5">
-            <div className="flex items-center gap-3">
-              <div className="shrink-0 rounded-xl bg-green-600 p-2 text-white shadow-sm">
-                <Plane size={22} />
-              </div>
-
-              {showLabels && (
-                <span className="whitespace-nowrap text-lg font-bold tracking-tight text-slate-800">
-                  Travel<span className="text-green-600">AI</span>
-                </span>
-              )}
-            </div>
+          <div
+            className={`flex h-20 shrink-0 items-center border-b border-slate-100 px-3 ${showLabels ? "justify-between" : "justify-center"
+              }`}
+          >
+            <img
+              src={logo}
+              alt="TravelAI logo"
+              className={`shrink-0 object-contain ${showLabels
+                  ? "h-14 w-auto max-w-[180px] sm:h-16 sm:max-w-[180px]"
+                  : "h-12 w-12"
+                }`}
+            />
 
             <button
               type="button"
