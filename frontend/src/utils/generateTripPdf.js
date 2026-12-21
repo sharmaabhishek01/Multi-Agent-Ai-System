@@ -195,7 +195,7 @@ function drawCover(doc, trip) {
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("TravelAI", MARGIN, 14);
+  doc.text("Trippy", MARGIN, 14);
 
   doc.setFontSize(23);
   doc.text("Travel Plan", MARGIN, 27);
@@ -653,7 +653,7 @@ function drawFooters(doc) {
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
 
-    doc.text("TravelAI - AI Travel Planner", MARGIN, height - 8);
+    doc.text("Trippy - AI Travel Planner", MARGIN, height - 8);
     doc.text(`Page ${page} of ${total}`, width - MARGIN, height - 8, {
       align: "right",
     });
@@ -669,11 +669,11 @@ function buildFileName(trip) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
 
-  const parts = ["travelai", slug(trip.destination), trip.startDate]
+  const parts = ["trippy", slug(trip.destination), trip.startDate]
     .filter(Boolean)
     .join("-");
 
-  return `${parts || "travelai-trip-plan"}.pdf`;
+  return `${parts || "trippy-trip-plan"}.pdf`;
 }
 
 export function downloadTripPdf({ tripDetails, travelResult }) {
@@ -685,7 +685,7 @@ export function downloadTripPdf({ tripDetails, travelResult }) {
   doc.setProperties({
     title: `Travel Plan - ${clean(trip.destination) || "Trip"}`,
     subject: "AI generated travel plan",
-    creator: "TravelAI",
+    creator: "Trippy",
   });
 
   let y = drawCover(doc, trip);
