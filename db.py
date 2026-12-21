@@ -1,15 +1,3 @@
-
-"""
-Trip storage (PostgreSQL).
-
-Stores generated travel plans in PostgreSQL using JSONB.
-
-LangGraph checkpoint state is stored separately by PostgresSaver.
-
-The frontend identifies a browser using X-Client-Id.
-This is an anonymous identifier, NOT authentication.
-"""
-
 import os
 import re
 from typing import Any, Optional
